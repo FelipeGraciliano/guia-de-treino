@@ -1,3 +1,6 @@
+@import "tailwindcss";
+
+@layer base {
 :root{
     --bg:#09090b;
     --card:rgba(26, 26, 29, 0.65);
@@ -16,6 +19,8 @@
   *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
   html,body{margin:0; padding:0; background:var(--bg); color:var(--ink); font-family:'Inter',system-ui,sans-serif;}
   body{padding-bottom:48px;}
+
+}
 
   header{padding:26px 20px 14px; text-align:center; border-bottom:1px solid var(--line);}
   .eyebrow{font-size:12px; letter-spacing:.14em; color:var(--ink-faint); text-transform:uppercase; margin:0 0 6px;}
@@ -1136,3 +1141,4 @@ html.light-mode .mm-label.mm-lbl-secondary{fill:#d97706}
 /* nav com 3 abas (Treinos/Dieta/Mapas Mentais) */
 .app-header-nav{max-width:560px}
 .app-nav-tab{white-space:nowrap}
+
