@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Mapas Mentais de Cinesiologia — Felipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header>
+  <button id="themeToggle" class="theme-toggle" title="Alternar Modo Claro/Escuro">🌗</button>
+  <p class="eyebrow">Cinesiologia aplicada</p>
+  <h1>Mapas Mentais</h1>
+  <p class="sub">Músculos primários, secundários e estabilizadores de cada exercício do seu treino — com ilustração animada e passo a passo</p>
+
+  <nav class="app-header-nav">
+    <a href="index.html" class="app-nav-tab">🏋️ Treinos</a>
+    <a href="dieta.html" class="app-nav-tab">🥗 Dieta & Déficit</a>
+    <a href="mapas.html" class="app-nav-tab active">🧠 Mapas Mentais</a>
+  </nav>
+</header>
+
+<main class="mm-page">
+  <div class="mm-tools">
+    <input id="mmSearch" class="mm-search" type="search" placeholder="🔎 Buscar exercício ou músculo (ex.: dorsal, tríceps, leg press)…" autocomplete="off">
+    <select id="mmGroupFilter" class="mm-select" aria-label="Filtrar por grupo muscular"></select>
+  </div>
+
+  <div class="mm-day-filter" id="mmDayFilter" role="group" aria-label="Filtrar por dia do treino">
+    <button type="button" class="mm-chip active" data-mm-day="todos">Todos</button>
+    <button type="button" class="mm-chip mm-chip-seg" data-mm-day="seg">Segunda</button>
+    <button type="button" class="mm-chip mm-chip-ter" data-mm-day="ter">Terça</button>
+    <button type="button" class="mm-chip mm-chip-qua" data-mm-day="qua">Quarta</button>
+    <button type="button" class="mm-chip mm-chip-qui" data-mm-day="qui">Quinta</button>
+    <button type="button" class="mm-chip mm-chip-sex" data-mm-day="sex">Sexta</button>
+  </div>
+
+  <p class="mm-count" id="mmCount"></p>
+  <div class="mm-grid" id="mmGrid"></div>
+</main>
+
+<script>
+  // Mesmo tema claro/escuro das outras páginas (chave 'theme' no localStorage)
+  (function(){
+    var t = document.getElementById('themeToggle');
+    if(localStorage.getItem('theme') === 'light') document.documentElement.classList.add('light-mode');
+    t.addEventListener('click', function(){
+      document.documentElement.classList.toggle('light-mode');
+      localStorage.setItem('theme', document.documentElement.classList.contains('light-mode') ? 'light' : 'dark');
+    });
+  })();
+</script>
+<script src="js/mapas.js"></script>
+</body>
+</html>
