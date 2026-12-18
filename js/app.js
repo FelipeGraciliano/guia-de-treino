@@ -946,6 +946,7 @@ function renderExperiment(planKey, container){
 function selectPlan(planKey){
   renderStrategyPanel(planKey);
   currentPlan = planKey;
+  if(typeof syncMindMapsPlan === 'function') syncMindMapsPlan(planKey);
   document.querySelectorAll('.plan-btn').forEach(b=>b.classList.toggle('active', b.dataset.plan===planKey));
   renderNav(planKey);
   const firstDay = Object.keys(PLANS[planKey].days)[0];

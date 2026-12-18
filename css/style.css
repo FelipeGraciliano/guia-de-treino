@@ -895,11 +895,38 @@ body.mm-lock{overflow:hidden}
 .mm-modal-body{overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
 .mm-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:12px 2px 0}
 
-/* palco da ilustração animada */
+/* palco de fotos reais + diagrama opcional */
 .mm-stage{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:8px 6px 10px}
+.mm-photo-box{position:relative;border-radius:12px;overflow:hidden;background:#0d0f14;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center}
+.mm-photo-img{width:100%;height:100%;object-fit:contain;display:block}
+.mm-photo-b{position:absolute;inset:0;opacity:0;transition:opacity .48s ease}
+.mm-photo-box.is-p2 .mm-photo-b{opacity:1}
+.mm-photo-pill{position:absolute;left:10px;bottom:10px;z-index:2;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.03em;background:rgba(10,12,18,.78);color:#fff;border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);transition:background .3s ease,color .3s ease}
+.mm-photo-pill.is-p2{background:rgba(34,197,94,.85);color:#062312;border-color:rgba(255,255,255,.25)}
+.mm-photo-split{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mm-photo-card{position:relative;border-radius:10px;overflow:hidden;background:#0d0f14;border:1px solid var(--line);aspect-ratio:4/3}
+.mm-photo-card img{width:100%;height:100%;object-fit:contain;display:block}
+.mm-photo-step{position:absolute;left:7px;bottom:7px;padding:3px 8px;border-radius:8px;font-size:10.5px;font-weight:800;background:rgba(10,12,18,.82);color:#fff}
 .mm-svg{width:100%;height:auto;display:block}
-.mm-stage-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 8px 0}
-.mm-ctl{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:10px;padding:7px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.mm-stage-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 8px 0}
+.mm-ctl{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:10px;padding:6px 10px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;transition:border-color .15s,background .15s}
+.mm-ctl:hover{border-color:var(--ink-faint)}
+.mm-ctl-view{border-color:rgba(56,189,248,.45);color:#7dd3fc}
+html.light-mode .mm-ctl-view{color:#0284c7}
+.mm-ctl-mode{border-color:rgba(249,115,22,.45);color:#fb923c}
+html.light-mode .mm-ctl-mode{color:#ea580c}
+.mm-ctl-mode.active{background:rgba(239,68,68,.18);border-color:#ef4444;color:#fca5a5}
+html.light-mode .mm-ctl-mode.active{background:rgba(239,68,68,.14);color:#dc2626}
+.mm-stage-caption{margin:8px 6px 0;padding:8px 11px;border-radius:10px;font-size:12px;line-height:1.45;background:rgba(34,197,94,.09);border:1px solid rgba(34,197,94,.3);color:var(--ink-dim)}
+.mm-stage-caption b{color:var(--ink)}
+.mm-stage-caption.bad{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.45);color:var(--ink)}
+.mm-amp-arc{fill:none;stroke:#22c55e;stroke-width:2.5;stroke-dasharray:5 5;opacity:.75}
+.mm-amp-limit{stroke:#38bdf8;stroke-width:2;stroke-dasharray:5 4;opacity:.8}
+.mm-amp-txt{font-family:'Inter',sans-serif;font-size:10.5px;font-weight:800;fill:#7dd3fc;paint-order:stroke;stroke:var(--card);stroke-width:3px}
+html.light-mode .mm-amp-txt{fill:#0369a1}
+.mm-bad-arc{fill:none;stroke:#ef4444;stroke-width:2.5;stroke-dasharray:4 4;opacity:.9}
+.mm-bad-txt{font-family:'Inter',sans-serif;font-size:11px;font-weight:800;fill:#f87171;paint-order:stroke;stroke:var(--card);stroke-width:3.5px}
+html.light-mode .mm-bad-txt{fill:#dc2626}
 .mm-legend{margin-left:auto;font-size:11px;color:var(--ink-dim);display:inline-flex;gap:5px;align-items:center}
 .mm-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .mm-dot-p{background:#ef4444}.mm-dot-s{background:#f59e0b}
@@ -922,44 +949,165 @@ html.light-mode .mm-body{fill:#475569;stroke:#475569}
 html.light-mode .mm-label.mm-lbl-primary{fill:#dc2626}
 html.light-mode .mm-label.mm-lbl-secondary{fill:#d97706}
 @keyframes mmPulse{0%,100%{opacity:.72}50%{opacity:1}}
-.mm-anim{transform-box:fill-box;transform-origin:12% 50%;animation-duration:2.2s;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
+.mm-anim{transform-box:view-box;transform-origin:0 0;animation-duration:2.2s;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
 .mm-anim-press{animation-name:mmPress}
+.mm-anim-press-arm{animation-name:mmPressArm}
+.mm-anim-press-fore{animation-name:mmPressFore}
+.mm-anim-dip{animation-name:mmDip}
 .mm-anim-fly{animation-name:mmFly}
+.mm-anim-fly-high{animation-name:mmFlyHigh}
+.mm-anim-fly-arm{animation-name:mmFlyArm}
 .mm-anim-lat{animation-name:mmLat}
+.mm-anim-front{animation-name:mmFront}
+.mm-anim-upright{animation-name:mmUpright}
 .mm-anim-ext{animation-name:mmExt}
+.mm-anim-skull{animation-name:mmSkull}
 .mm-anim-pushdown{animation-name:mmPushdown}
 .mm-anim-kick{animation-name:mmKick}
+.mm-anim-pullover{animation-name:mmPullover}
 .mm-anim-pull{animation-name:mmPull}
+.mm-anim-pull-fore{animation-name:mmPullFore}
 .mm-anim-row{animation-name:mmRow}
+.mm-anim-row-arm{animation-name:mmRowArm}
+.mm-anim-row-fore{animation-name:mmRowFore}
 .mm-anim-rear{animation-name:mmRear}
 .mm-anim-curl{animation-name:mmCurl}
+.mm-anim-curl-rev{animation-name:mmCurlRev}
 .mm-anim-legpress{animation-name:mmLegPress}
+.mm-anim-legpress-thigh{animation-name:mmLegPressThigh}
+.mm-anim-legpress-shin{animation-name:mmLegPressShin}
+.mm-anim-squat{animation-name:mmSquat}
+.mm-anim-hack{animation-name:mmHack}
+.mm-anim-lunge{animation-name:mmLunge}
+.mm-anim-hinge{animation-name:mmHinge}
+.mm-anim-hipthrust{animation-name:mmHipThrust}
 .mm-anim-kneeext{animation-name:mmKneeExt}
 .mm-anim-kneeflex{animation-name:mmKneeFlex}
+.mm-anim-seatedflex{animation-name:mmSeatedFlex}
+.mm-anim-abductor{animation-name:mmAbductor}
 .mm-anim-calf{animation-name:mmCalf}
+.mm-anim-calf-foot{animation-name:mmCalfFoot}
 .mm-anim-legraise{animation-name:mmLegRaise}
 .mm-anim-shrug{animation-name:mmShrug}
 .mm-anim-crunch{animation-name:mmCrunch}
+.mm-anim-plank{animation-name:mmPlank}
+.mm-anim-cable-cw{animation-name:mmCableCW}
+.mm-anim-cable-ccw{animation-name:mmCableCCW}
+.mm-anim-topfly-l{animation-name:mmTopFlyL}
+.mm-anim-topfly-r{animation-name:mmTopFlyR}
+.mm-anim-toprev-l{animation-name:mmTopRevL}
+.mm-anim-toprev-r{animation-name:mmTopRevR}
+.mm-anim-toppress-l{animation-name:mmTopPressL}
+.mm-anim-toppress-r{animation-name:mmTopPressR}
+.mm-anim-frontlat-l{animation-name:mmFrontLatL}
+.mm-anim-frontlat-r{animation-name:mmFrontLatR}
+.mm-anim-crosslow-l{animation-name:mmCrossLowL}
+.mm-anim-crosslow-r{animation-name:mmCrossLowR}
+.mm-anim-crosshigh-l{animation-name:mmCrossHighL}
+.mm-anim-crosshigh-r{animation-name:mmCrossHighR}
+.mm-anim-backpull-l{animation-name:mmBackPullL}
+.mm-anim-backpull-r{animation-name:mmBackPullR}
+.mm-anim-backpull-bar{animation-name:mmBackPullBar}
+.mm-anim-herc-l{animation-name:mmHercL}
+.mm-anim-herc-r{animation-name:mmHercR}
+.mm-anim-abd-l{animation-name:mmAbdL}
+.mm-anim-abd-r{animation-name:mmAbdR}
+.mm-anim-bad-topfly-l{animation-name:mmBadTopFlyL}
+.mm-anim-bad-topfly-r{animation-name:mmBadTopFlyR}
+.mm-anim-bad-lat-l{animation-name:mmBadLatL}
+.mm-anim-bad-lat-r{animation-name:mmBadLatR}
+.mm-anim-bad-swing{animation-name:mmBadSwing}
+.mm-anim-bad-shrug{animation-name:mmBadShrug}
+.mm-anim-bad-squat{animation-name:mmBadSquat}
+.mm-anim-bad-calf{animation-name:mmBadCalf}
+.mm-anim-bad-crunch{animation-name:mmBadCrunch}
+.mm-anim-bad-plank{animation-name:mmBadPlank}
+.mm-anim-bad-valgo-l{animation-name:mmBadValgoL}
+.mm-anim-bad-valgo-r{animation-name:mmBadValgoR}
+.mm-anim-bad-halfpull{animation-name:mmBadHalfPull}
+.mm-anim-bad-halfbar{animation-name:mmBadHalfBar}
 @keyframes mmPress{from{transform:translateY(14px)}to{transform:translateY(-10px)}}
-@keyframes mmFly{from{transform:rotate(16deg)}to{transform:rotate(-12deg)}}
-@keyframes mmLat{from{transform:rotate(26deg)}to{transform:rotate(-14deg)}}
-@keyframes mmExt{from{transform:rotate(-24deg)}to{transform:rotate(8deg)}}
-@keyframes mmPushdown{from{transform:rotate(-26deg)}to{transform:rotate(10deg)}}
-@keyframes mmKick{from{transform:rotate(24deg)}to{transform:rotate(-8deg)}}
-@keyframes mmPull{from{transform:translate(10px,-14px)}to{transform:translate(-8px,12px)}}
-@keyframes mmRow{from{transform:translate(14px,4px)}to{transform:translate(-12px,-4px)}}
-@keyframes mmRear{from{transform:rotate(18deg)}to{transform:rotate(-10deg)}}
-@keyframes mmCurl{from{transform:rotate(20deg)}to{transform:rotate(-34deg)}}
-@keyframes mmLegPress{from{transform:translate(-14px,10px)}to{transform:translate(8px,-6px)}}
-@keyframes mmKneeExt{from{transform:rotate(26deg)}to{transform:rotate(-6deg)}}
-@keyframes mmKneeFlex{from{transform:rotate(-8deg)}to{transform:rotate(24deg)}}
-@keyframes mmCalf{from{transform:translateY(0)}to{transform:translateY(-8px)}}
-@keyframes mmLegRaise{from{transform:rotate(16deg)}to{transform:rotate(-22deg)}}
-@keyframes mmShrug{from{transform:translateY(8px)}to{transform:translateY(-8px)}}
-@keyframes mmCrunch{from{transform:rotate(-6deg)}to{transform:rotate(14deg)}}
+@keyframes mmPressArm{from{transform:rotate(20deg)}to{transform:rotate(-22deg)}}
+@keyframes mmPressFore{from{transform:rotate(-20deg)}to{transform:rotate(22deg)}}
+@keyframes mmDip{from{transform:translateY(16px)}to{transform:translateY(-6px)}}
+@keyframes mmFly{from{transform:rotate(22deg)}to{transform:rotate(-14deg)}}
+@keyframes mmFlyHigh{from{transform:rotate(-20deg)}to{transform:rotate(18deg)}}
+@keyframes mmFlyArm{from{transform:rotate(28deg)}to{transform:rotate(-12deg)}}
+@keyframes mmLat{from{transform:rotate(28deg)}to{transform:rotate(-10deg)}}
+@keyframes mmFront{from{transform:rotate(28deg)}to{transform:rotate(-14deg)}}
+@keyframes mmUpright{from{transform:translateY(12px)}to{transform:translateY(-10px)}}
+@keyframes mmExt{from{transform:rotate(-28deg)}to{transform:rotate(10deg)}}
+@keyframes mmSkull{from{transform:rotate(-34deg)}to{transform:rotate(8deg)}}
+@keyframes mmPushdown{from{transform:rotate(-26deg)}to{transform:rotate(16deg)}}
+@keyframes mmKick{from{transform:rotate(28deg)}to{transform:rotate(-6deg)}}
+@keyframes mmPullover{from{transform:rotate(-28deg)}to{transform:rotate(24deg)}}
+@keyframes mmPull{from{transform:translateY(-12px)}to{transform:translateY(14px)}}
+@keyframes mmPullFore{from{transform:rotate(18deg)}to{transform:rotate(-22deg)}}
+@keyframes mmRow{from{transform:translateX(14px)}to{transform:translateX(-12px)}}
+@keyframes mmRowArm{from{transform:rotate(-16deg)}to{transform:rotate(18deg)}}
+@keyframes mmRowFore{from{transform:rotate(16deg)}to{transform:rotate(-18deg)}}
+@keyframes mmRear{from{transform:rotate(20deg)}to{transform:rotate(-12deg)}}
+@keyframes mmCurl{from{transform:rotate(24deg)}to{transform:rotate(-36deg)}}
+@keyframes mmCurlRev{from{transform:rotate(22deg)}to{transform:rotate(-34deg)}}
+@keyframes mmLegPress{from{transform:translate(-16px,12px)}to{transform:translate(10px,-8px)}}
+@keyframes mmLegPressThigh{from{transform:rotate(-16deg)}to{transform:rotate(10deg)}}
+@keyframes mmLegPressShin{from{transform:rotate(24deg)}to{transform:rotate(-14deg)}}
+@keyframes mmSquat{from{transform:translateY(-10px)}to{transform:translateY(18px)}}
+@keyframes mmHack{from{transform:translate(-10px,14px)}to{transform:translate(12px,-14px)}}
+@keyframes mmLunge{from{transform:translateY(-8px)}to{transform:translateY(16px)}}
+@keyframes mmHinge{from{transform:rotate(32deg)}to{transform:rotate(-4deg)}}
+@keyframes mmHipThrust{from{transform:rotate(18deg)}to{transform:rotate(-4deg)}}
+@keyframes mmKneeExt{from{transform:rotate(34deg)}to{transform:rotate(-6deg)}}
+@keyframes mmKneeFlex{from{transform:rotate(-8deg)}to{transform:rotate(32deg)}}
+@keyframes mmSeatedFlex{from{transform:rotate(-6deg)}to{transform:rotate(32deg)}}
+@keyframes mmAbductor{from{transform:scaleX(.72)}to{transform:scaleX(1.06)}}
+@keyframes mmCalf{from{transform:translateY(3px)}to{transform:translateY(-9px)}}
+@keyframes mmCalfFoot{from{transform:rotate(12deg)}to{transform:rotate(-14deg)}}
+@keyframes mmLegRaise{from{transform:rotate(22deg)}to{transform:rotate(-26deg)}}
+@keyframes mmShrug{from{transform:translateY(7px)}to{transform:translateY(-7px)}}
+@keyframes mmCrunch{from{transform:rotate(6deg)}to{transform:rotate(-18deg)}}
+@keyframes mmPlank{from{transform:translateY(0)}to{transform:translateY(-2px)}}
+@keyframes mmCableCW{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes mmCableCCW{from{transform:rotate(7deg)}to{transform:rotate(-7deg)}}
+@keyframes mmTopFlyL{from{transform:rotate(-4deg)}to{transform:rotate(68deg)}}
+@keyframes mmTopFlyR{from{transform:rotate(4deg)}to{transform:rotate(-68deg)}}
+@keyframes mmTopRevL{from{transform:rotate(62deg)}to{transform:rotate(-8deg)}}
+@keyframes mmTopRevR{from{transform:rotate(-62deg)}to{transform:rotate(8deg)}}
+@keyframes mmTopPressL{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
+@keyframes mmTopPressR{from{transform:rotate(8deg)}to{transform:rotate(-14deg)}}
+@keyframes mmFrontLatL{from{transform:rotate(-66deg)}to{transform:rotate(4deg)}}
+@keyframes mmFrontLatR{from{transform:rotate(66deg)}to{transform:rotate(-4deg)}}
+@keyframes mmCrossLowL{from{transform:rotate(34deg)}to{transform:rotate(-46deg)}}
+@keyframes mmCrossLowR{from{transform:rotate(-34deg)}to{transform:rotate(46deg)}}
+@keyframes mmCrossHighL{from{transform:rotate(-44deg)}to{transform:rotate(34deg)}}
+@keyframes mmCrossHighR{from{transform:rotate(44deg)}to{transform:rotate(-34deg)}}
+@keyframes mmBackPullL{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+@keyframes mmBackPullR{from{transform:rotate(22deg)}to{transform:rotate(-22deg)}}
+@keyframes mmBackPullBar{from{transform:translateY(-16px)}to{transform:translateY(20px)}}
+@keyframes mmHercL{from{transform:rotate(-12deg)}to{transform:rotate(40deg)}}
+@keyframes mmHercR{from{transform:rotate(12deg)}to{transform:rotate(-40deg)}}
+@keyframes mmAbdL{from{transform:rotate(-16deg)}to{transform:rotate(18deg)}}
+@keyframes mmAbdR{from{transform:rotate(16deg)}to{transform:rotate(-18deg)}}
+@keyframes mmBadTopFlyL{from{transform:rotate(-38deg)}to{transform:rotate(52deg)}}
+@keyframes mmBadTopFlyR{from{transform:rotate(38deg)}to{transform:rotate(-52deg)}}
+@keyframes mmBadLatL{from{transform:rotate(-58deg)}to{transform:rotate(-126deg)}}
+@keyframes mmBadLatR{from{transform:rotate(58deg)}to{transform:rotate(126deg)}}
+@keyframes mmBadSwing{from{transform:rotate(-18deg)}to{transform:rotate(22deg)}}
+@keyframes mmBadShrug{from{transform:translate(0,0)}to{transform:translate(5px,-8px)}}
+@keyframes mmBadSquat{from{transform:translateY(-6px)}to{transform:translateY(6px)}}
+@keyframes mmBadCalf{from{transform:translateY(-3px)}to{transform:translateY(-10px)}}
+@keyframes mmBadCrunch{from{transform:rotate(10deg)}to{transform:rotate(-12deg)}}
+@keyframes mmBadPlank{from{transform:rotate(8deg)}to{transform:rotate(14deg)}}
+@keyframes mmBadValgoL{from{transform:rotate(0deg)}to{transform:rotate(16deg)}}
+@keyframes mmBadValgoR{from{transform:rotate(0deg)}to{transform:rotate(-16deg)}}
+@keyframes mmBadHalfPull{from{transform:rotate(-6deg)}to{transform:rotate(12deg)}}
+@keyframes mmBadHalfBar{from{transform:translateY(-4px)}to{transform:translateY(8px)}}
 .mm-stage.mm-paused .mm-anim,.mm-stage.mm-paused .mm-primary{animation-play-state:paused}
 .mm-stage.mm-slow .mm-anim,.mm-stage.mm-slow .mm-primary{animation-duration:4.6s}
 @media (prefers-reduced-motion:reduce){.mm-anim,.mm-primary{animation:none}}
+.mm-plan-banner{margin:10px 0 4px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:12px;color:var(--ink-dim);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mm-plan-banner b{color:var(--ink)}
+.mm-day-alt{background:rgba(168,85,247,.16);box-shadow:inset 0 0 0 1px rgba(168,85,247,.45);color:var(--ink)}
 
 /* seções coloridas do detalhe */
 .mm-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}

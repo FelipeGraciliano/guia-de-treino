@@ -30,8 +30,11 @@
     <select id="mmGroupFilter" class="mm-select" aria-label="Filtrar por grupo muscular"></select>
   </div>
 
+  <div class="mm-plan-banner" id="mmPlanBanner" style="display:none"></div>
+
   <div class="mm-day-filter" id="mmDayFilter" role="group" aria-label="Filtrar por dia do treino">
-    <button type="button" class="mm-chip active" data-mm-day="todos">Todos</button>
+    <button type="button" class="mm-chip active" data-mm-day="todos">Todos do app</button>
+    <button type="button" class="mm-chip" data-mm-day="meu-treino">⭐ Meu treino atual</button>
     <button type="button" class="mm-chip mm-chip-seg" data-mm-day="seg">Segunda</button>
     <button type="button" class="mm-chip mm-chip-ter" data-mm-day="ter">Terça</button>
     <button type="button" class="mm-chip mm-chip-qua" data-mm-day="qua">Quarta</button>
@@ -54,6 +57,7 @@
     });
   })();
 </script>
+<script src="js/plans.js"></script>
 <script src="js/mapas.js"></script>
 </body>
 </html>
