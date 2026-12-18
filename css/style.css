@@ -847,3 +847,144 @@ html.light-mode{
   color: #93c5fd;
 }
 
+
+/* ============================================================
+   MAPAS MENTAIS DE CINESIOLOGIA (prefixo mm-)
+   Usa as variáveis existentes (--bg/--card/--ink e cores por dia).
+   ============================================================ */
+.mm-page{max-width:980px;margin:0 auto;padding:18px 14px 8px}
+.mm-tools{display:flex;gap:8px;flex-wrap:wrap}
+.mm-search{flex:1 1 220px;min-width:0;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}
+.mm-select{flex:0 1 180px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}
+.mm-day-filter{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px}
+.mm-chip{padding:8px 13px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink-dim);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.mm-chip.active{color:var(--ink);border-color:var(--ink);background:var(--card2)}
+.mm-chip-seg.active{background:var(--seg-bg);box-shadow:inset 0 0 0 1px var(--seg)}
+.mm-chip-ter.active{background:var(--ter-bg);box-shadow:inset 0 0 0 1px var(--ter)}
+.mm-chip-qua.active{background:var(--qua-bg);box-shadow:inset 0 0 0 1px var(--qua)}
+.mm-chip-qui.active{background:var(--qui-bg);box-shadow:inset 0 0 0 1px var(--qui)}
+.mm-chip-sex.active{background:var(--sex-bg);box-shadow:inset 0 0 0 1px var(--sex)}
+.mm-count{font-size:12px;color:var(--ink-faint);margin:10px 2px}
+.mm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.mm-card{display:flex;flex-direction:column;gap:7px;text-align:left;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;transition:transform .15s ease,border-color .15s ease}
+.mm-card:hover{border-color:var(--ink-faint)}
+.mm-card:active{transform:scale(.98)}
+.mm-card-top{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.mm-card-name{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:.03em;line-height:1.05}
+.mm-card-primary{font-size:12px;color:var(--ink-dim);line-height:1.4}
+.mm-card-cta{margin-top:auto;font-size:12px;font-weight:700;color:var(--ink)}
+.mm-empty{grid-column:1/-1;text-align:center;color:var(--ink-dim);font-size:13px;padding:32px 10px}
+.mm-day{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:8px;color:var(--ink)}
+.mm-day-seg{background:var(--seg-bg);box-shadow:inset 0 0 0 1px var(--seg)}
+.mm-day-ter{background:var(--ter-bg);box-shadow:inset 0 0 0 1px var(--ter)}
+.mm-day-qua{background:var(--qua-bg);box-shadow:inset 0 0 0 1px var(--qua)}
+.mm-day-qui{background:var(--qui-bg);box-shadow:inset 0 0 0 1px var(--qui)}
+.mm-day-sex{background:var(--sex-bg);box-shadow:inset 0 0 0 1px var(--sex)}
+.mm-group{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
+button.mm-open-btn{background:transparent;font-family:inherit;cursor:pointer}
+
+/* modal do mapa (próprio, consistente com o app-modal existente) */
+body.mm-lock{overflow:hidden}
+.mm-overlay{position:fixed;inset:0;z-index:10001;background:rgba(6,7,10,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:12px;opacity:0;pointer-events:none;transition:opacity .2s ease}
+.mm-overlay.active{opacity:1;pointer-events:auto}
+.mm-modal{width:100%;max-width:720px;max-height:92vh;background:var(--bg);border:1px solid var(--line);border-radius:20px;box-shadow:0 25px 65px rgba(0,0,0,.75);display:flex;flex-direction:column;overflow:hidden}
+.mm-modal-head{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--card2);border-bottom:1px solid var(--line);flex:0 0 auto}
+.mm-badge{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:8px;background:rgba(168,85,247,.18);color:#c084fc;white-space:nowrap}
+.mm-modal-head h3{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:.03em;margin:0;flex:1;line-height:1.05}
+.mm-close{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.mm-modal-body{overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
+.mm-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:12px 2px 0}
+
+/* palco da ilustração animada */
+.mm-stage{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:8px 6px 10px}
+.mm-svg{width:100%;height:auto;display:block}
+.mm-stage-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 8px 0}
+.mm-ctl{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:10px;padding:7px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.mm-legend{margin-left:auto;font-size:11px;color:var(--ink-dim);display:inline-flex;gap:5px;align-items:center}
+.mm-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.mm-dot-p{background:#ef4444}.mm-dot-s{background:#f59e0b}
+.mm-body{fill:#cbd5e1;stroke:#cbd5e1}
+html.light-mode .mm-body{fill:#475569;stroke:#475569}
+.mm-equip{fill:#64748b}
+.mm-frame{stroke:#64748b;stroke-width:7;stroke-linecap:round}
+.mm-bar{stroke:#94a3b8;stroke-width:8;stroke-linecap:round}
+.mm-cable{stroke:#94a3b8;stroke-width:3.5}
+.mm-floor{stroke:var(--line);stroke-width:3}
+.mm-arrow{stroke:#38bdf8;stroke-width:4;stroke-linecap:round}
+.mm-arrowhead{fill:#38bdf8}
+.mm-primary{fill:#ef4444;stroke:#ef4444;animation:mmPulse 2.2s ease-in-out infinite}
+.mm-secondary{fill:#f59e0b;stroke:#f59e0b;opacity:.75}
+.mm-guide{stroke-width:2;stroke-dasharray:4 4}
+.mm-guide.mm-lbl-primary{stroke:#ef4444}.mm-guide.mm-lbl-secondary{stroke:#f59e0b}
+.mm-guide-dot.mm-lbl-primary{fill:#ef4444}.mm-guide-dot.mm-lbl-secondary{fill:#f59e0b}
+.mm-label{font-family:'Inter',sans-serif;font-size:15px;font-weight:800;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.mm-label.mm-lbl-primary{fill:#f87171}.mm-label.mm-lbl-secondary{fill:#fbbf24}
+html.light-mode .mm-label.mm-lbl-primary{fill:#dc2626}
+html.light-mode .mm-label.mm-lbl-secondary{fill:#d97706}
+@keyframes mmPulse{0%,100%{opacity:.72}50%{opacity:1}}
+.mm-anim{transform-box:fill-box;transform-origin:12% 50%;animation-duration:2.2s;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
+.mm-anim-press{animation-name:mmPress}
+.mm-anim-fly{animation-name:mmFly}
+.mm-anim-lat{animation-name:mmLat}
+.mm-anim-ext{animation-name:mmExt}
+.mm-anim-pushdown{animation-name:mmPushdown}
+.mm-anim-kick{animation-name:mmKick}
+.mm-anim-pull{animation-name:mmPull}
+.mm-anim-row{animation-name:mmRow}
+.mm-anim-rear{animation-name:mmRear}
+.mm-anim-curl{animation-name:mmCurl}
+.mm-anim-legpress{animation-name:mmLegPress}
+.mm-anim-kneeext{animation-name:mmKneeExt}
+.mm-anim-kneeflex{animation-name:mmKneeFlex}
+.mm-anim-calf{animation-name:mmCalf}
+.mm-anim-legraise{animation-name:mmLegRaise}
+.mm-anim-shrug{animation-name:mmShrug}
+.mm-anim-crunch{animation-name:mmCrunch}
+@keyframes mmPress{from{transform:translateY(14px)}to{transform:translateY(-10px)}}
+@keyframes mmFly{from{transform:rotate(16deg)}to{transform:rotate(-12deg)}}
+@keyframes mmLat{from{transform:rotate(26deg)}to{transform:rotate(-14deg)}}
+@keyframes mmExt{from{transform:rotate(-24deg)}to{transform:rotate(8deg)}}
+@keyframes mmPushdown{from{transform:rotate(-26deg)}to{transform:rotate(10deg)}}
+@keyframes mmKick{from{transform:rotate(24deg)}to{transform:rotate(-8deg)}}
+@keyframes mmPull{from{transform:translate(10px,-14px)}to{transform:translate(-8px,12px)}}
+@keyframes mmRow{from{transform:translate(14px,4px)}to{transform:translate(-12px,-4px)}}
+@keyframes mmRear{from{transform:rotate(18deg)}to{transform:rotate(-10deg)}}
+@keyframes mmCurl{from{transform:rotate(20deg)}to{transform:rotate(-34deg)}}
+@keyframes mmLegPress{from{transform:translate(-14px,10px)}to{transform:translate(8px,-6px)}}
+@keyframes mmKneeExt{from{transform:rotate(26deg)}to{transform:rotate(-6deg)}}
+@keyframes mmKneeFlex{from{transform:rotate(-8deg)}to{transform:rotate(24deg)}}
+@keyframes mmCalf{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+@keyframes mmLegRaise{from{transform:rotate(16deg)}to{transform:rotate(-22deg)}}
+@keyframes mmShrug{from{transform:translateY(8px)}to{transform:translateY(-8px)}}
+@keyframes mmCrunch{from{transform:rotate(-6deg)}to{transform:rotate(14deg)}}
+.mm-stage.mm-paused .mm-anim,.mm-stage.mm-paused .mm-primary{animation-play-state:paused}
+.mm-stage.mm-slow .mm-anim,.mm-stage.mm-slow .mm-primary{animation-duration:4.6s}
+@media (prefers-reduced-motion:reduce){.mm-anim,.mm-primary{animation:none}}
+
+/* seções coloridas do detalhe */
+.mm-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mm-sec{border:1px solid var(--line);border-left:4px solid var(--ink-faint);border-radius:14px;background:var(--card);padding:13px 15px;margin-top:10px}
+.mm-grid2 .mm-sec{margin-top:0}
+.mm-sec h4{margin:0 0 8px;font-size:13px;letter-spacing:.02em}
+.mm-sec ul,.mm-sec ol{margin:0;padding-left:19px;font-size:13px;line-height:1.55;color:var(--ink-dim)}
+.mm-sec li{margin-bottom:4px}
+.mm-sec p{margin:0;font-size:13px;line-height:1.6;color:var(--ink-dim)}
+.mm-sec-primary{border-left-color:#ef4444}.mm-sec-secondary{border-left-color:#f59e0b}
+.mm-sec-stab{border-left-color:#22c55e}.mm-sec-joint{border-left-color:#38bdf8}
+.mm-sec-steps{border-left-color:#a855f7}.mm-sec-errors{border-left-color:#f97316}
+.mm-sec-tip{border-left-color:#eab308;background:rgba(234,179,8,.08)}
+.mm-sec-change{border-left-color:#3b82f6;background:rgba(59,130,246,.08)}
+.mm-plane{margin-top:6px!important}
+@media(max-width:560px){
+  .mm-grid{grid-template-columns:1fr}
+  .mm-grid2{grid-template-columns:1fr}
+  .mm-select{flex:1 1 100%}
+  .mm-overlay{padding:0;align-items:flex-end}
+  .mm-modal{max-height:96vh;border-radius:20px 20px 0 0}
+  .mm-legend{margin-left:0}
+  .app-header-nav{max-width:100%}
+  .app-nav-tab{font-size:12px;padding-left:4px;padding-right:4px}
+}
+/* nav com 3 abas (Treinos/Dieta/Mapas Mentais) */
+.app-header-nav{max-width:560px}
+.app-nav-tab{white-space:nowrap}
