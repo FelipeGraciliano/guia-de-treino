@@ -349,6 +349,7 @@ function renderDay(planKey, dayKey){
           <span id="howto-${id}" class="howto-links">
             ${howtoLink(currentName)}
             ${gifLink(currentName)}
+            ${typeof mindMapButton === 'function' ? mindMapButton(currentName) : ''}
           </span>
 
           <div class="sets-row" data-total="${setsCount}" data-id="${id}" data-gi="${gi}" data-ei="${ei}">
@@ -488,7 +489,7 @@ function renderDay(planKey, dayKey){
       const howEl = document.getElementById('howtext-'+id);
       if(howEl) howEl.innerHTML = details.how;
 
-      document.getElementById('howto-'+id).innerHTML = howtoLink(varName) + gifLink(varName);
+      document.getElementById('howto-'+id).innerHTML = howtoLink(varName) + gifLink(varName) + (typeof mindMapButton === 'function' ? mindMapButton(varName) : '');
 
       const swapBtn = document.getElementById('swaptoggle-'+id);
       if(swapBtn){
