@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
-import type { DietState } from '../types/workout';
+import type { DietState, WeightLogEntry } from '../types/workout';
 import {
   FOOD_DATABASE,
   type DietCombo,
@@ -13,6 +13,7 @@ const DIET_STORAGE_KEY = 'diet_state_felipe';
 const DIET_LOGS_KEY = 'diet_logs_felipe';
 const DIET_CUSTOM_FOODS_KEY = 'diet_custom_foods_felipe';
 const DIET_COMBOS_KEY = 'diet_combos_felipe';
+const DIET_WEIGHTS_KEY = 'diet_weights_felipe';
 
 export function formatIsoDate(d: Date): string {
   const y = d.getFullYear();
@@ -36,7 +37,11 @@ function loadSavedDiet(): DietState {
     age: 29,
     activity: 1.45,
     mode: 'deficit',
-    customDeficit: 450
+    customDeficit: 450,
+    useManualTargets: false,
+    manualCalories: 1900,
+    manualProtein: 145,
+    manualTdee: null
   };
   try {
     const raw = localStorage.getItem(DIET_STORAGE_KEY);
@@ -88,11 +93,25 @@ function loadSavedCombos(): DietCombo[] {
   return [];
 }
 
+function loadWeightHistory(): WeightLogEntry[] {
+  try {
+    const raw = localStorage.getItem(DIET_WEIGHTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
 export const useDietStore = defineStore('diet', () => {
   const state = ref<DietState>(loadSavedDiet());
   const logs = ref<FoodLogEntry[]>(loadSavedLogs());
   const customFoods = ref<FoodItem[]>(loadCustomFoods());
   const combos = ref<DietCombo[]>(loadSavedCombos());
+  const weightHistory = ref<WeightLogEntry[]>(loadWeightHistory());
   const selectedDate = ref<string>(formatIsoDate(new Date()));
 
   watch(
@@ -143,21 +162,60 @@ export const useDietStore = defineStore('diet', () => {
     { deep: true }
   );
 
+  watch(
+    weightHistory,
+    (val) => {
+      try {
+        localStorage.setItem(DIET_WEIGHTS_KEY, JSON.stringify(val));
+      } catch {
+        /* ignore */
+      }
+    },
+    { deep: true }
+  );
+
   // ---- Metas & TMB/GCD ----
   const w = computed(() => Number(state.value.weight) || 89.5);
   const targetW = computed(() => Number(state.value.targetWeight) || 80.0);
   const h = computed(() => Number(state.value.height) || 168);
   const a = computed(() => Number(state.value.age) || 29);
   const act = computed(() => Number(state.value.activity) || 1.45);
-  const def = computed(() => Number(state.value.customDeficit) || 450);
-
   const bmr = computed(() => Math.round(10 * w.value + 6.25 * h.value - 5 * a.value + 5));
-  const tdee = computed(() => Math.round(bmr.value * act.value));
-  const deficitCals = computed(() => Math.max(1200, Math.round(tdee.value - def.value)));
+  const estimatedTdee = computed(() => Math.round(bmr.value * act.value));
+  const tdee = computed(() => {
+    const manualGcd = Number(state.value.manualTdee);
+    if (state.value.useManualTargets && Number.isFinite(manualGcd) && manualGcd >= 1200) {
+      return Math.round(manualGcd);
+    }
+    return estimatedTdee.value;
+  });
+
+  const deficitCals = computed(() => {
+    const manualCal = Number(state.value.manualCalories);
+    if (state.value.useManualTargets && Number.isFinite(manualCal) && manualCal >= 1000) {
+      return Math.round(manualCal);
+    }
+    return Math.max(1200, Math.round(tdee.value - (Number(state.value.customDeficit) || 450)));
+  });
+
+  const def = computed(() => {
+    if (state.value.useManualTargets) {
+      return Math.max(0, tdee.value - deficitCals.value);
+    }
+    return Number(state.value.customDeficit) || 450;
+  });
+
   const targetCals = computed(() => (state.value.mode === 'deficit' ? deficitCals.value : tdee.value));
 
-  const pPerKg = computed(() => (state.value.mode === 'deficit' ? 2.0 : 1.8));
-  const protGrams = computed(() => Math.round(w.value * pPerKg.value));
+  const protGrams = computed(() => {
+    const manualProt = Number(state.value.manualProtein);
+    if (state.value.useManualTargets && Number.isFinite(manualProt) && manualProt >= 50) {
+      return Math.round(manualProt);
+    }
+    const ratio = state.value.mode === 'deficit' ? 2.0 : 1.8;
+    return Math.round(w.value * ratio);
+  });
+  const pPerKg = computed(() => Number((protGrams.value / Math.max(1, w.value)).toFixed(2)));
   const protCals = computed(() => protGrams.value * 4);
 
   const fPerKg = 0.75;
@@ -354,12 +412,49 @@ export const useDietStore = defineStore('diet', () => {
     combos.value = combos.value.filter((c) => c.id !== comboId);
   }
 
+  function logWeight(weightKg: number, date = formatIsoDate(new Date())) {
+    const cleanW = Math.round(Number(weightKg) * 10) / 10;
+    if (!Number.isFinite(cleanW) || cleanW < 35 || cleanW > 250) return false;
+    const existing = weightHistory.value.find((e) => e.date === date);
+    if (existing) existing.weight = cleanW;
+    else weightHistory.value.push({ date, weight: cleanW });
+    weightHistory.value.sort((a, b) => a.date.localeCompare(b.date));
+    state.value.weight = cleanW;
+    return true;
+  }
+
+  function removeWeightEntry(date: string) {
+    weightHistory.value = weightHistory.value.filter((e) => e.date !== date);
+  }
+
+  const weightTrend = computed(() => {
+    const sorted = [...weightHistory.value].sort((a, b) => a.date.localeCompare(b.date));
+    if (!sorted.length) {
+      return {
+        entries: [] as WeightLogEntry[],
+        recentDesc: [] as WeightLogEntry[],
+        deltaKg: 0,
+        latestWeight: w.value
+      };
+    }
+    const first = sorted[0];
+    const latest = sorted[sorted.length - 1];
+    const deltaKg = Math.round((latest.weight - first.weight) * 10) / 10;
+    return {
+      entries: sorted.slice(-10),
+      recentDesc: [...sorted].reverse().slice(0, 8),
+      deltaKg,
+      latestWeight: latest.weight
+    };
+  });
+
   function exportDietPayload() {
     return {
       state: state.value,
       logs: logs.value,
       customFoods: customFoods.value,
-      combos: combos.value
+      combos: combos.value,
+      weightHistory: weightHistory.value
     };
   }
 
@@ -370,6 +465,7 @@ export const useDietStore = defineStore('diet', () => {
       logs?: unknown;
       customFoods?: unknown;
       combos?: unknown;
+      weightHistory?: unknown;
     };
     if (payload.state && typeof payload.state === 'object') {
       state.value = { ...state.value, ...payload.state };
@@ -382,6 +478,9 @@ export const useDietStore = defineStore('diet', () => {
     }
     if (Array.isArray(payload.combos)) {
       combos.value = payload.combos as DietCombo[];
+    }
+    if (Array.isArray(payload.weightHistory)) {
+      weightHistory.value = payload.weightHistory as WeightLogEntry[];
     }
     return true;
   }
@@ -460,6 +559,8 @@ export const useDietStore = defineStore('diet', () => {
     logs,
     customFoods,
     combos,
+    weightHistory,
+    weightTrend,
     selectedDate,
     w,
     targetW,
@@ -468,6 +569,7 @@ export const useDietStore = defineStore('diet', () => {
     act,
     def,
     bmr,
+    estimatedTdee,
     tdee,
     targetCals,
     pPerKg,
@@ -500,6 +602,8 @@ export const useDietStore = defineStore('diet', () => {
     saveMealAsCombo,
     applyComboToMeal,
     removeCombo,
+    logWeight,
+    removeWeightEntry,
     exportDietPayload,
     importDietPayload
   };

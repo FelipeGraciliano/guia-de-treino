@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useAppStore } from '../stores/appStore';
+import { useDietStore } from '../stores/dietStore';
+import { useCoachStore } from '../stores/coachStore';
 import { PLANS } from '../data/plans';
 import { ADVANCED_TECHNIQUES_INFO, EXPERIMENT_QUESTIONS, getTechInfo } from '../data/techniques';
-import { computeWeeklySummary, dateKeyFromDate } from '../utils/exerciseHelpers';
+import {
+  computeDayWorkoutReport,
+  computeWeeklySummary,
+  dateKeyFromDate
+} from '../utils/exerciseHelpers';
 
 const store = useAppStore();
+const diet = useDietStore();
+const coach = useCoachStore();
 
 const modalMeta = computed(() => {
   switch (store.activeModal) {
@@ -23,6 +31,10 @@ const modalMeta = computed(() => {
       const info = getTechInfo(store.activeTechString);
       return { title: info.title, badge: info.badge };
     }
+    case 'workout-finish':
+      return { title: 'Resumo Pós-Treino', badge: 'SESSÃO DE HOJE' };
+    case 'weekly-checkin':
+      return { title: 'Check-in Semanal', badge: 'TREINO + DIETA + BALANÇA' };
     default:
       return { title: '', badge: '' };
   }
@@ -180,6 +192,33 @@ async function onFileSelected(e: Event) {
 const currentExperiment = computed(() => store.progress.experiment[store.currentPlan] || {});
 const techDetail = computed(() => getTechInfo(store.activeTechString));
 const techGlossaryList = Object.values(ADVANCED_TECHNIQUES_INFO);
+
+const workoutReport = computed(() =>
+  computeDayWorkoutReport(store.currentPlan, store.currentDay, store.progress)
+);
+
+function askCoachPostWorkout() {
+  const r = workoutReport.value;
+  store.closeModal();
+  coach.drawerOpen = true;
+  coach.sendMessage({
+    text: `Acabei de concluir o treino de hoje (${r.dayLabel} - ${r.dayTitle}): fiz ${r.doneSets}/${r.totalSets} séries, movimentei cerca de ${r.totalVolumeKg} kg no total${
+      r.prsToday.length
+        ? ` e bati PR em ${r.prsToday.map((p) => `${p.name} (${p.weightKg}kg)`).join(', ')}`
+        : ''
+    }. Como avalia meu rendimento e o que devo focar na alimentação pós-treino considerando meu déficit de hoje?`
+  });
+}
+
+function askCoachWeeklyCheckin() {
+  const wDays = progressStats.value.week.filter((d) => d.count > 0).length;
+  const wSets = progressStats.value.week.reduce((sum, d) => sum + d.count, 0);
+  store.closeModal();
+  coach.drawerOpen = true;
+  coach.sendMessage({
+    text: `Faça meu Check-in Semanal completo: nos últimos 7 dias treinei ${wDays} dia(s) com ${wSets} séries concluídas; na dieta preenchi ${diet.weeklyOverview.loggedDaysCount}/7 dias com média de ${diet.weeklyOverview.avgKcal} kcal/dia e ${diet.weeklyOverview.avgProtein}g de proteína, saldo acumulado de ${diet.weeklyOverview.accumulatedBalance} kcal e peso atual em ${diet.w} kg. O que devo manter ou ajustar na próxima semana (treino e macros)?`
+  });
+}
 </script>
 
 <template>
@@ -397,8 +436,121 @@ const techGlossaryList = Object.values(ADVANCED_TECHNIQUES_INFO);
             <ol class="adv-tech-steps">
               <li v-for="(s, idx) in t.steps" :key="idx">{{ s }}</li>
             </ol>
-            <div class="adv-tech-note"><b>💡 Dica Pro:</b> {{ t.note }}</div>
+              <div class="adv-tech-note"><b>💡 Dica Pro:</b> {{ t.note }}</div>
           </div>
+        </template>
+
+        <!-- RESUMO PÓS-TREINO -->
+        <template v-else-if="store.activeModal === 'workout-finish'">
+          <div class="mb-3 text-xs text-[var(--ink-dim)]">
+            Sessão: <b class="text-[var(--ink)]">{{ workoutReport.dayLabel }} — {{ workoutReport.dayTitle }}</b>
+          </div>
+          <div class="progress-stats">
+            <div class="progress-stat">
+              <b>{{ workoutReport.doneSets }}/{{ workoutReport.totalSets }}</b>
+              <span>séries feitas</span>
+            </div>
+            <div class="progress-stat">
+              <b>{{ workoutReport.totalVolumeKg }} kg</b>
+              <span>tonelagem total</span>
+            </div>
+            <div class="progress-stat">
+              <b>{{ workoutReport.prsToday.length }}</b>
+              <span>PRs batidos hoje</span>
+            </div>
+            <div class="progress-stat">
+              <b>{{ diet.dayTotals.kcal }}</b>
+              <span>kcal consumidas</span>
+            </div>
+          </div>
+
+          <div
+            v-if="workoutReport.prsToday.length"
+            class="mt-3 rounded-xl border border-amber-400/45 bg-amber-500/10 p-3 text-xs"
+          >
+            <div class="font-extrabold text-amber-300">🏆 Novos Recordes Pessoais (PR) hoje:</div>
+            <ul class="mt-1 list-disc pl-4 text-[var(--ink)]">
+              <li v-for="pr in workoutReport.prsToday" :key="pr.name">
+                <b>{{ pr.name }}:</b> {{ pr.weightKg }} kg (+{{ pr.deltaKg }} kg)
+              </li>
+            </ul>
+          </div>
+
+          <div class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--card2)] p-3 text-xs text-[var(--ink-dim)]">
+            🥗 Pós-treino: você já consumiu <b class="text-[var(--ink)]">{{ diet.dayTotals.protein }}g / {{ diet.protGrams }}g</b> de proteína hoje. Ainda restam <b class="text-[var(--ink)]">{{ diet.dayRemainingToTarget }} kcal</b> na sua meta do dia.
+          </div>
+
+          <button
+            type="button"
+            class="mt-3 w-full cursor-pointer rounded-xl bg-purple-500 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-purple-400"
+            @click="askCoachPostWorkout"
+          >
+            ✨ Pedir análise pós-treino do Coach IA
+          </button>
+        </template>
+
+        <!-- CHECK-IN SEMANAL (TREINO + DIETA + BALANÇA) -->
+        <template v-else-if="store.activeModal === 'weekly-checkin'">
+          <div class="mb-3 text-xs text-[var(--ink-dim)]">
+            Visão integrada dos últimos 7 dias combinando constância de treino, déficit calórico e balança:
+          </div>
+
+          <div class="progress-stats">
+            <div class="progress-stat">
+              <b>{{ progressStats.week.filter((d) => d.count > 0).length }}</b>
+              <span>treinos (7d)</span>
+            </div>
+            <div class="progress-stat">
+              <b>{{ progressStats.week.reduce((s, d) => s + d.count, 0) }}</b>
+              <span>séries na semana</span>
+            </div>
+            <div class="progress-stat">
+              <b>{{ diet.weeklyOverview.avgKcal }}</b>
+              <span>média kcal/dia</span>
+            </div>
+            <div class="progress-stat">
+              <b>{{ diet.weeklyOverview.avgProtein }}g</b>
+              <span>média prot/dia</span>
+            </div>
+          </div>
+
+          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="rounded-xl border border-[var(--line)] bg-[var(--card2)] p-3 text-xs">
+              <div class="text-[10px] font-bold uppercase text-[var(--ink-faint)]">Déficit Acumulado (7d)</div>
+              <div
+                class="mt-0.5 font-['Bebas_Neue'] text-2xl"
+                :class="diet.weeklyOverview.accumulatedBalance <= 0 ? 'text-emerald-400' : 'text-red-400'"
+              >
+                {{ diet.weeklyOverview.accumulatedBalance > 0 ? '+' : '' }}{{ diet.weeklyOverview.accumulatedBalance }} kcal
+              </div>
+              <div class="text-[11px] text-[var(--ink-dim)]">
+                {{ diet.weeklyOverview.loggedDaysCount }}/7 dias preenchidos na dieta
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-[var(--line)] bg-[var(--card2)] p-3 text-xs">
+              <div class="text-[10px] font-bold uppercase text-[var(--ink-faint)]">Balança &amp; Alvo</div>
+              <div class="mt-0.5 font-['Bebas_Neue'] text-2xl text-blue-400">
+                {{ diet.w }} kg → {{ diet.targetW }} kg
+              </div>
+              <div class="text-[11px] text-[var(--ink-dim)]">
+                <template v-if="diet.weightTrend.entries.length >= 2">
+                  Tendência registrada: {{ diet.weightTrend.deltaKg > 0 ? '+' : '' }}{{ diet.weightTrend.deltaKg }} kg
+                </template>
+                <template v-else>
+                  Faltam {{ diet.toLoseRemaining }} kg (registre pesagens em Dieta)
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="mt-3 w-full cursor-pointer rounded-xl bg-purple-500 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-purple-400"
+            @click="askCoachWeeklyCheckin"
+          >
+            ✨ Gerar plano da próxima semana no Coach IA
+          </button>
         </template>
       </div>
     </div>

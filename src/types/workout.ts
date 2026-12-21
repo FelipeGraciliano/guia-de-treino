@@ -110,6 +110,15 @@ export interface DietState {
   activity: number;
   mode: DietMode;
   customDeficit: number;
+  useManualTargets?: boolean;
+  manualCalories?: number;
+  manualProtein?: number;
+  manualTdee?: number | null;
+}
+
+export interface WeightLogEntry {
+  date: string; // YYYY-MM-DD
+  weight: number;
 }
 
 export interface AdvancedTechInfo {

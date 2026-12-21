@@ -1,16 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useDietStore } from '../../stores/dietStore';
 import { useAppStore } from '../../stores/appStore';
+import { useCoachStore } from '../../stores/coachStore';
 import { MEAL_LABELS, type FoodItem, type MealSlot } from '../../data/foods';
 import { buildDeficitCoachAdvice, parseMealTextOffline } from '../../utils/dietAssistant';
-import {
-  analyzeMealWithGemini,
-  getStoredGeminiKey,
-  getStoredGeminiModel,
-  setStoredGeminiKey,
-  setStoredGeminiModel
-} from '../../utils/geminiDietService';
+import { analyzeMealWithGemini } from '../../utils/geminiDietService';
 
 interface StagedAiItem {
   name: string;
@@ -25,15 +20,23 @@ interface StagedAiItem {
 
 const diet = useDietStore();
 const appStore = useAppStore();
+const coach = useCoachStore();
 
 const mealInput = ref('');
 const targetMeal = ref<MealSlot>('almoco');
 const coachExpanded = ref(true);
 const geminiConfigOpen = ref(false);
 
-const apiKeyDraft = ref(getStoredGeminiKey());
-const savedApiKey = ref(getStoredGeminiKey());
-const geminiModel = ref(getStoredGeminiModel());
+const apiKeyDraft = ref(coach.savedApiKey);
+const geminiModel = ref(coach.geminiModel);
+
+watch(
+  () => [coach.savedApiKey, coach.geminiModel],
+  ([k, m]) => {
+    apiKeyDraft.value = k;
+    geminiModel.value = m;
+  }
+);
 
 const isAnalyzingGemini = ref(false);
 const aiError = ref('');
@@ -45,7 +48,7 @@ const selectedImageBase64 = ref('');
 const selectedImageMime = ref('');
 const photoInputRef = ref<HTMLInputElement | null>(null);
 
-const hasGeminiKey = computed(() => savedApiKey.value.trim().length > 10);
+const hasGeminiKey = computed(() => coach.hasGeminiKey);
 
 const coachAdvice = computed(() =>
   buildDeficitCoachAdvice({
@@ -84,15 +87,8 @@ const quickExamples = [
 const mealSlots: MealSlot[] = ['cafe', 'almoco', 'lanche', 'janta'];
 
 function saveGeminiSettings() {
-  setStoredGeminiKey(apiKeyDraft.value);
-  setStoredGeminiModel(geminiModel.value);
-  savedApiKey.value = getStoredGeminiKey();
+  coach.saveGeminiConfig(apiKeyDraft.value, geminiModel.value);
   geminiConfigOpen.value = false;
-  appStore.showToast(
-    savedApiKey.value
-      ? '✨ Chave do Gemini salva só neste navegador!'
-      : 'Chave do Gemini removida'
-  );
 }
 
 function runOfflineParse() {
@@ -143,8 +139,7 @@ async function runGeminiAnalysis() {
   isAnalyzingGemini.value = true;
   try {
     const result = await analyzeMealWithGemini({
-      apiKey: savedApiKey.value,
-      model: geminiModel.value,
+      apiKey: coach.savedApiKey,
       textPrompt: text,
       imageBase64: selectedImageBase64.value || undefined,
       imageMimeType: selectedImageMime.value || undefined,
@@ -289,8 +284,10 @@ function confirmStagedItems() {
           v-model="geminiModel"
           class="rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--ink)] outline-none"
         >
-          <option value="gemini-2.5-flash">gemini-2.5-flash (Rápido)</option>
-          <option value="gemini-2.5-pro">gemini-2.5-pro (Avançado)</option>
+          <option value="auto">Automático (melhor modelo da chave)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recomendado)</option>
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash</option>
         </select>
       </div>
       <div class="flex flex-wrap justify-end gap-2">

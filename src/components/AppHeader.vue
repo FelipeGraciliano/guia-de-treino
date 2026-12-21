@@ -1,10 +1,45 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAppStore } from '../stores/appStore';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 const route = useRoute();
 const store = useAppStore();
+const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
+
+function onBeforeInstallPrompt(e: Event) {
+  e.preventDefault();
+  deferredInstallPrompt.value = e as BeforeInstallPromptEvent;
+}
+
+function onAppInstalled() {
+  deferredInstallPrompt.value = null;
+  store.showToast('📲 App instalado na tela inicial!');
+}
+
+async function triggerPwaInstall() {
+  if (!deferredInstallPrompt.value) return;
+  await deferredInstallPrompt.value.prompt();
+  const choice = await deferredInstallPrompt.value.userChoice;
+  if (choice.outcome === 'accepted') {
+    deferredInstallPrompt.value = null;
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+  window.addEventListener('appinstalled', onAppInstalled);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+  window.removeEventListener('appinstalled', onAppInstalled);
+});
 
 const headerMeta = computed(() => {
   if (route.name === 'dieta') {
@@ -50,6 +85,15 @@ const headerMeta = computed(() => {
     <p class="eyebrow">{{ headerMeta.eyebrow }}</p>
     <h1>{{ headerMeta.title }}</h1>
     <p class="sub">{{ headerMeta.sub }}</p>
+
+    <button
+      v-if="deferredInstallPrompt"
+      type="button"
+      class="mt-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-3 py-1 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/25"
+      @click="triggerPwaInstall"
+    >
+      📲 Instalar App no Celular
+    </button>
 
     <nav class="app-header-nav">
       <RouterLink to="/" class="app-nav-tab" :class="{ active: route.name === 'treinos' }">

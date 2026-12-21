@@ -24,7 +24,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibilityC
   <button
     v-if="!isExpanded && route.name === 'treinos'"
     type="button"
-    class="fixed bottom-4 right-4 z-[900] flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--card)] px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-lg backdrop-blur-md transition hover:scale-105"
+    class="fixed bottom-4 left-4 z-[900] flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--card)] px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] shadow-lg backdrop-blur-md transition hover:scale-105"
     title="Abrir cronômetro de descanso"
     @click="timer.panelOpen = true"
   >

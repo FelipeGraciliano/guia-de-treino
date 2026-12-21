@@ -1,13 +1,107 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useDietStore } from '../stores/dietStore';
+import { computed, ref } from 'vue';
+import { formatIsoDate, useDietStore } from '../stores/dietStore';
 import { useAppStore } from '../stores/appStore';
+import { useCoachStore } from '../stores/coachStore';
 import DietTrackerPanel from '../components/diet/DietTrackerPanel.vue';
 
 const diet = useDietStore();
 const appStore = useAppStore();
+const coach = useCoachStore();
 const activeTab = ref<'diary' | 'goals'>('diary');
 const dietBackupInputRef = ref<HTMLInputElement | null>(null);
+const coachAvatarSrc = `${import.meta.env.BASE_URL}assets/coach-avatar.jpg`;
+const manualSavedAt = ref('');
+const weighInput = ref<number>(diet.w);
+const weighDate = ref<string>(formatIsoDate(new Date()));
+
+function handleLogWeight() {
+  const ok = diet.logWeight(weighInput.value, weighDate.value);
+  if (!ok) {
+    appStore.showToast('Digite um peso válido (ex.: 89.2 kg)');
+    return;
+  }
+  appStore.showToast(`⚖️ Peso ${weighInput.value} kg registrado!`);
+}
+
+const weightChartBars = computed(() => {
+  const entries = diet.weightTrend.entries;
+  if (!entries.length) return [];
+  const weights = entries.map((e) => e.weight);
+  const minW = Math.min(...weights) - 1;
+  const maxW = Math.max(...weights) + 1;
+  const span = Math.max(1, maxW - minW);
+  return entries.map((e) => ({
+    ...e,
+    shortDate: e.date.slice(5).split('-').reverse().join('/'),
+    heightPct: Math.max(12, Math.min(100, Math.round(((e.weight - minW) / span) * 100)))
+  }));
+});
+
+const manualCoachFeedback = computed(() => {
+  const deficit = diet.tdee - (Number(diet.state.manualCalories) || diet.targetCals);
+  const pct = Math.round((deficit / Math.max(1, diet.tdee)) * 100);
+  const weeklyKg = ((deficit * 7) / 7700).toFixed(2);
+  const cal = Number(diet.state.manualCalories) || diet.targetCals;
+  const prot = Number(diet.state.manualProtein) || diet.protGrams;
+  const pKg = Number((prot / Math.max(1, diet.w)).toFixed(2));
+
+  let tone: 'good' | 'strong' | 'warn' = 'good';
+  let calSummary = '';
+
+  if (deficit <= 0) {
+    tone = 'warn';
+    calSummary = `Com ${cal} kcal frente ao GCD de ${diet.tdee} kcal, não há déficit ativo (${deficit > 0 ? '-' : '+'}${Math.abs(deficit)} kcal). Ajuste seu GCD real ou reduza as calorias se o objetivo for secar.`;
+  } else if (deficit < 250) {
+    tone = 'good';
+    calSummary = `Déficit leve de -${deficit} kcal/dia (-${pct}% · ~${weeklyKg} kg/sem). Bem confortável para manter performance, porém com redução mais gradual na balança.`;
+  } else if (deficit <= 550) {
+    tone = 'good';
+    calSummary = `🔥 Déficit equilibrado de -${deficit} kcal/dia (-${pct}% · ~${weeklyKg} kg/sem). Faixa ideal para perder gordura preservando volume e força.`;
+  } else if (deficit <= 800 && cal >= 1500) {
+    tone = 'strong';
+    calSummary = `⚡ Déficit forte de -${deficit} kcal/dia (-${pct}% · ~${weeklyKg} kg/sem). Resultado mais rápido! Garanta ${diet.waterLiters}L de água, sono regulado e use o Modo Manutenção em algum dia de treino pesado caso sinta queda de força.`;
+  } else {
+    tone = 'warn';
+    calSummary = `⚠️ Corte muito agressivo (-${deficit} kcal/dia / ${cal} kcal). Risco maior de fadiga e perda de massa magra — se estiver secando bem sem fome extrema, confira se seu GCD real não está superestimado acima.`;
+  }
+
+  let protSummary = '';
+  if (pKg >= 1.6) {
+    protSummary = `🥩 Proteína em ${prot}g (${pKg}g/kg): ótima cobertura para blindar os músculos no déficit.`;
+  } else if (pKg >= 1.4) {
+    protSummary = `🥩 Proteína em ${prot}g (${pKg}g/kg): dentro do mínimo seguro! Nos dias mais pesados, tentar encostar em ~145–155g ajuda ainda mais na saciedade e preservação muscular.`;
+  } else {
+    protSummary = `⚠️ Proteína em ${prot}g (${pKg}g/kg) está abaixo do ideal para corte (~1.5 a 2.0g/kg). Subir 15–25g de proteína (ex.: frango ou 1 scoop de whey) protege melhor o shape.`;
+  }
+
+  return { tone, deficit, pct, weeklyKg, calSummary, protSummary };
+});
+
+function applyManualTargets() {
+  diet.state.useManualTargets = true;
+  if (!diet.state.manualCalories || diet.state.manualCalories < 1000) {
+    diet.state.manualCalories = 1900;
+  }
+  if (!diet.state.manualProtein || diet.state.manualProtein < 50) {
+    diet.state.manualProtein = 145;
+  }
+  manualSavedAt.value = new Date().toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+  appStore.showToast(
+    `✅ Meta aplicada: ${diet.targetCals} kcal · ${diet.protGrams}g proteína`
+  );
+}
+
+function askCoachAboutManualDeficit() {
+  applyManualTargets();
+  coach.drawerOpen = true;
+  coach.sendMessage({
+    text: `Ajustei minha dieta manual para ${diet.targetCals} kcal/dia e ${diet.protGrams}g de proteína (idade ${diet.a} anos, peso ${diet.w} kg, altura ${diet.h} cm, GCD ${diet.tdee} kcal, déficit de -${diet.def} kcal/dia). O que você acha dessa estratégia para secar mantendo força e braços cheios?`
+  });
+}
 
 async function onBackupFileSelected(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -75,7 +169,7 @@ async function onBackupFileSelected(e: Event) {
     </div>
 
     <!-- SUB-ABA 1: DIÁRIO ALIMENTAR & DÉFICIT -->
-    <DietTrackerPanel v-if="activeTab === 'diary'" />
+    <DietTrackerPanel v-if="activeTab === 'diary'" @open-goals="activeTab = 'goals'" />
 
     <!-- SUB-ABA 2: CALCULADORA DE METAS, MACROS & BALANÇA -->
     <div v-else>
@@ -87,6 +181,10 @@ async function onBackupFileSelected(e: Event) {
         <div class="diet-input-item">
           <label for="dietHeightInput">Altura (cm):</label>
           <input id="dietHeightInput" v-model.number="diet.state.height" type="number" step="1" />
+        </div>
+        <div class="diet-input-item">
+          <label for="dietAgeInput">Idade (anos):</label>
+          <input id="dietAgeInput" v-model.number="diet.state.age" type="number" step="1" min="14" max="90" />
         </div>
         <div class="diet-input-item">
           <label for="dietTargetInput">Peso Alvo (kg):</label>
@@ -106,12 +204,197 @@ async function onBackupFileSelected(e: Event) {
           </select>
         </div>
         <div class="diet-input-item">
-          <label for="dietDeficitInput">Déficit Diário (kcal):</label>
+          <label for="dietDeficitInput">Déficit Diário (Fórmula):</label>
           <select id="dietDeficitInput" v-model.number="diet.state.customDeficit">
             <option :value="350">Suave (-350 kcal / ~350g por semana)</option>
             <option :value="450">Ideal (-450 kcal / ~500g por semana)</option>
             <option :value="600">Acelerado (-600 kcal / ~650g por semana)</option>
+            <option :value="750">Intenso (-750 kcal / ~800g por semana)</option>
           </select>
+        </div>
+      </div>
+
+      <!-- Ajuste Manual / Real da Dieta (ex.: 1.850–1.950 kcal e 135–155g Prot) -->
+      <div class="mb-4 rounded-2xl border border-[var(--line)] bg-[var(--card2)] p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold text-[var(--ink)]">🎯 Reajustar Meta de Déficit &amp; Proteína</div>
+            <div class="text-[11px] text-[var(--ink-dim)]">
+              Use suas calorias/proteínas exatas da prática caso sejam diferentes da fórmula.
+            </div>
+          </div>
+          <div class="flex gap-1.5">
+            <button
+              type="button"
+              class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold transition"
+              :class="
+                !diet.state.useManualTargets
+                  ? 'border-blue-400 bg-blue-500/20 text-blue-300'
+                  : 'border-[var(--line)] bg-[var(--card)] text-[var(--ink-dim)]'
+              "
+              @click="diet.state.useManualTargets = false"
+            >
+              ⚡ Fórmula Auto
+            </button>
+            <button
+              type="button"
+              class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold transition"
+              :class="
+                diet.state.useManualTargets
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                  : 'border-[var(--line)] bg-[var(--card)] text-[var(--ink-dim)]'
+              "
+              @click="diet.state.useManualTargets = true"
+            >
+              🎛️ Meta Manual
+            </button>
+          </div>
+        </div>
+
+        <div v-if="diet.state.useManualTargets" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="rounded-xl border border-[var(--line)] bg-[var(--card)] p-2.5 space-y-1.5">
+            <label for="manualCalInput" class="block text-[10.5px] font-bold uppercase text-[var(--ink-faint)]">
+              Meta no Déficit (kcal/dia)
+            </label>
+            <input
+              id="manualCalInput"
+              v-model.number="diet.state.manualCalories"
+              type="number"
+              step="25"
+              min="1000"
+              class="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-sm font-extrabold text-[var(--ink)] outline-none"
+            />
+            <div class="flex flex-wrap gap-1">
+              <button
+                v-for="kc in [1850, 1900, 1950]"
+                :key="kc"
+                type="button"
+                class="cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                :class="
+                  diet.state.manualCalories === kc
+                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                    : 'border-[var(--line)] bg-[var(--card2)] text-[var(--ink-dim)]'
+                "
+                @click="diet.state.manualCalories = kc"
+              >
+                {{ kc }} kcal
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--line)] bg-[var(--card)] p-2.5 space-y-1.5">
+            <label for="manualProtInput" class="block text-[10.5px] font-bold uppercase text-[var(--ink-faint)]">
+              Meta de Proteína (g/dia)
+            </label>
+            <input
+              id="manualProtInput"
+              v-model.number="diet.state.manualProtein"
+              type="number"
+              step="5"
+              min="50"
+              class="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-sm font-extrabold text-[var(--ink)] outline-none"
+            />
+            <div class="flex flex-wrap gap-1">
+              <button
+                v-for="pr in [135, 145, 155]"
+                :key="pr"
+                type="button"
+                class="cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                :class="
+                  diet.state.manualProtein === pr
+                    ? 'border-red-400 bg-red-500/20 text-red-300'
+                    : 'border-[var(--line)] bg-[var(--card2)] text-[var(--ink-dim)]'
+                "
+                @click="diet.state.manualProtein = pr"
+              >
+                {{ pr }}g
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--line)] bg-[var(--card)] p-2.5 space-y-1.5">
+            <label for="manualTdeeInput" class="block text-[10.5px] font-bold uppercase text-[var(--ink-faint)]">
+              GCD / Manutenção (opcional)
+            </label>
+            <input
+              id="manualTdeeInput"
+              v-model.number="diet.state.manualTdee"
+              type="number"
+              step="50"
+              min="1200"
+              :placeholder="`Auto (${diet.estimatedTdee})`"
+              class="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-sm font-extrabold text-[var(--ink)] outline-none"
+            />
+            <div class="flex items-center justify-between text-[10px] text-[var(--ink-faint)]">
+              <span>Déficit real: <b>-{{ diet.def }} kcal/dia</b></span>
+              <button
+                v-if="diet.state.manualTdee"
+                type="button"
+                class="cursor-pointer text-blue-400 underline"
+                @click="diet.state.manualTdee = null"
+              >
+                Usar Auto
+              </button>
+            </div>
+          </div>
+
+          <!-- Botões de ação da meta manual -->
+          <div class="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-[var(--ink-dim)]">
+              <template v-if="manualSavedAt">
+                ✅ Aplicado às {{ manualSavedAt }} · Meta ativa no Diário: <b>{{ diet.targetCals }} kcal / {{ diet.protGrams }}g P</b>
+              </template>
+              <template v-else>
+                Defina suas calorias e proteínas acima e confirme abaixo:
+              </template>
+            </span>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-emerald-950 shadow-sm hover:bg-emerald-400 active:scale-95"
+                @click="applyManualTargets"
+              >
+                ✅ Salvar &amp; Aplicar Meta
+              </button>
+              <button
+                type="button"
+                class="cursor-pointer rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--ink-faint)]"
+                @click="activeTab = 'diary'"
+              >
+                🍽️ Ir pro Diário
+              </button>
+            </div>
+          </div>
+
+          <!-- Feedback automático do Coach sobre o Déficit Manual -->
+          <div
+            class="sm:col-span-3 rounded-xl border p-3 text-xs leading-relaxed"
+            :class="{
+              'border-emerald-500/40 bg-emerald-500/10': manualCoachFeedback.tone === 'good',
+              'border-blue-500/40 bg-blue-500/10': manualCoachFeedback.tone === 'strong',
+              'border-amber-500/45 bg-amber-500/10': manualCoachFeedback.tone === 'warn'
+            }"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-2 font-extrabold text-[var(--ink)]">
+                <img
+                  :src="coachAvatarSrc"
+                  alt="Avatar do Coach"
+                  class="h-6 w-6 rounded-full object-cover object-top ring-1 ring-purple-400/60"
+                />
+                <span>Feedback do Coach sobre seu Déficit Manual</span>
+              </div>
+              <button
+                type="button"
+                class="cursor-pointer rounded-lg border border-purple-400/45 bg-purple-500/15 px-2.5 py-1 text-[10.5px] font-bold text-purple-300 hover:bg-purple-500/25"
+                @click="askCoachAboutManualDeficit"
+              >
+                ✨ Avaliar no Coach IA
+              </button>
+            </div>
+            <p class="text-[11.5px] text-[var(--ink)]">{{ manualCoachFeedback.calSummary }}</p>
+            <p class="mt-1 text-[11.5px] text-[var(--ink-dim)]">{{ manualCoachFeedback.protSummary }}</p>
+          </div>
         </div>
       </div>
 
@@ -260,6 +543,91 @@ async function onBackupFileSelected(e: Event) {
           3. <b>Foco nas Proteínas:</b> Mesmo em dias atípicos, busque bater os
           <b>~{{ diet.protGrams }}g de proteína</b> para não perder músculo.
         </p>
+      </div>
+
+      <div class="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--card2)] p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold text-[var(--ink)]">⚖️ Histórico na Balança &amp; Tendência</div>
+            <p class="mt-0.5 text-[11px] text-[var(--ink-dim)]">
+              Registre sua pesagem 1–2× por semana para acompanhar a evolução real junto do déficit.
+            </p>
+          </div>
+          <span
+            v-if="diet.weightTrend.entries.length >= 2"
+            class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+            :class="
+              diet.weightTrend.deltaKg <= 0
+                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
+                : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+            "
+          >
+            {{ diet.weightTrend.deltaKg > 0 ? '+' : '' }}{{ diet.weightTrend.deltaKg }} kg no período
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-end gap-2">
+          <div>
+            <label class="mb-1 block text-[10px] font-bold uppercase text-[var(--ink-faint)]">Peso (kg)</label>
+            <input
+              v-model.number="weighInput"
+              type="number"
+              step="0.1"
+              class="w-24 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--ink)] outline-none"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-[10px] font-bold uppercase text-[var(--ink-faint)]">Data</label>
+            <input
+              v-model="weighDate"
+              type="date"
+              class="rounded-xl border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--ink)] outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            class="cursor-pointer rounded-xl bg-blue-500 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-blue-400"
+            @click="handleLogWeight"
+          >
+            📌 Registrar Peso
+          </button>
+        </div>
+
+        <div v-if="weightChartBars.length" class="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+          <div
+            v-for="wb in weightChartBars"
+            :key="wb.date"
+            class="flex flex-col items-center rounded-lg border border-[var(--line)] bg-[var(--card)] p-1.5"
+          >
+            <span class="text-[10px] font-extrabold text-[var(--ink)]">{{ wb.weight }}</span>
+            <div class="my-1 flex h-12 w-full items-end rounded bg-black/25 p-0.5">
+              <div
+                class="w-full rounded-sm bg-blue-400"
+                :style="{ height: wb.heightPct + '%' }"
+              ></div>
+            </div>
+            <span class="text-[9px] text-[var(--ink-faint)]">{{ wb.shortDate }}</span>
+          </div>
+        </div>
+
+        <div v-if="diet.weightTrend.recentDesc.length" class="space-y-1">
+          <div
+            v-for="entry in diet.weightTrend.recentDesc"
+            :key="entry.date"
+            class="flex items-center justify-between rounded-lg bg-[var(--card)] px-2.5 py-1.5 text-xs"
+          >
+            <span>
+              📅 <b>{{ entry.date.split('-').reverse().join('/') }}</b> · {{ entry.weight }} kg
+            </span>
+            <button
+              type="button"
+              class="cursor-pointer text-[11px] text-[var(--ink-faint)] hover:text-red-400"
+              @click="diet.removeWeightEntry(entry.date)"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--card2)] p-3.5">

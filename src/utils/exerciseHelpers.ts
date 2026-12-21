@@ -3,7 +3,8 @@ import type {
   Exercise,
   ExerciseHistoryEntry,
   ExerciseKnowledgeItem,
-  SetLogEntry
+  SetLogEntry,
+  WorkoutProgress
 } from '../types/workout';
 import { EXERCISE_KNOWLEDGE } from '../data/exerciseKnowledge';
 import { PLANS } from '../data/plans';
@@ -253,5 +254,102 @@ export function recommendedRestForExercise(
     seconds,
     label: formatRestBadge(seconds),
     reason
+  };
+}
+
+export interface DayWorkoutReport {
+  dayLabel: string;
+  dayTitle: string;
+  doneSets: number;
+  totalSets: number;
+  totalVolumeKg: number;
+  exercisesDone: number;
+  totalExercises: number;
+  prsToday: Array<{ name: string; weightKg: number; deltaKg: number }>;
+}
+
+export function computeDayWorkoutReport(
+  planKey: string,
+  dayKey: DayKey,
+  progress: WorkoutProgress
+): DayWorkoutReport {
+  const day = PLANS[planKey]?.days[dayKey];
+  if (!day) {
+    return {
+      dayLabel: dayKey,
+      dayTitle: '',
+      doneSets: 0,
+      totalSets: 0,
+      totalVolumeKg: 0,
+      exercisesDone: 0,
+      totalExercises: 0,
+      prsToday: []
+    };
+  }
+
+  const today = todayStr();
+  let doneSets = 0;
+  let totalSets = 0;
+  let totalVolumeKg = 0;
+  let exercisesDone = 0;
+  let totalExercises = 0;
+  const prsToday: Array<{ name: string; weightKg: number; deltaKg: number }> = [];
+
+  day.groups.forEach((g, gi) => {
+    g.exercises.forEach((ex, ei) => {
+      totalExercises++;
+      const id = exId(planKey, dayKey, gi, ei);
+      const variants = [ex.name, ...(ex.alts || [])];
+      const vIdx = progress.selectedVariant[id] || 0;
+      const activeName = variants[vIdx] || ex.name;
+      const setsCount = setsCountFromScheme(ex.scheme);
+      totalSets += setsCount;
+
+      const savedCheck = progress.checks[id];
+      const checkedArr =
+        savedCheck && savedCheck.date === today && Array.isArray(savedCheck.sets)
+          ? savedCheck.sets.slice(0, setsCount)
+          : [];
+      const doneForEx = checkedArr.filter(Boolean).length;
+      doneSets += doneForEx;
+      if (doneForEx > 0) exercisesDone++;
+
+      const todayLogs: SetLogEntry[] = [];
+      for (let si = 0; si < setsCount; si++) {
+        const l = progress.logs[logId(planKey, dayKey, gi, ei, si)] || { weight: '', reps: '' };
+        todayLogs.push(l);
+        if (checkedArr[si] || doneForEx > 0) {
+          const wKg = parseWeightKg(l.weight);
+          const repsNum = parseInt(String(l.reps || '').replace(/[^0-9]/g, ''), 10);
+          if (!Number.isNaN(wKg) && Number.isFinite(repsNum) && repsNum > 0) {
+            totalVolumeKg += wKg * repsNum;
+          }
+        }
+      }
+
+      const overload = computeOverloadStats(
+        progress.history[id] || [],
+        activeName,
+        todayLogs
+      );
+      if (overload.isPR) {
+        prsToday.push({
+          name: activeName,
+          weightKg: overload.todayMaxWeight,
+          deltaKg: overload.prDeltaKg
+        });
+      }
+    });
+  });
+
+  return {
+    dayLabel: day.label,
+    dayTitle: day.title,
+    doneSets,
+    totalSets,
+    totalVolumeKg: Math.round(totalVolumeKg),
+    exercisesDone,
+    totalExercises,
+    prsToday
   };
 }

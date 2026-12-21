@@ -5,6 +5,10 @@ import { useAppStore } from '../../stores/appStore';
 import { MEAL_LABELS, type FoodCategory, type FoodItem, type MealSlot } from '../../data/foods';
 import DietAiAssistantPanel from './DietAiAssistantPanel.vue';
 
+const emit = defineEmits<{
+  (e: 'open-goals'): void;
+}>();
+
 const diet = useDietStore();
 const appStore = useAppStore();
 
@@ -288,17 +292,27 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
             </span>
           </div>
         </div>
-        <span
-          class="rounded-full px-3 py-1 text-[11px] font-bold"
-          :class="{
-            'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30': calStatus.tone === 'deficit',
-            'bg-amber-500/15 text-amber-300 border border-amber-500/30': calStatus.tone === 'maintenance',
-            'bg-red-500/15 text-red-400 border border-red-500/30': calStatus.tone === 'surplus',
-            'bg-[var(--card2)] text-[var(--ink-dim)] border border-[var(--line)]': calStatus.tone === 'neutral'
-          }"
-        >
-          {{ calStatus.badge }}
-        </span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            class="cursor-pointer rounded-full border border-[var(--line)] bg-[var(--card2)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink-dim)] hover:text-[var(--ink)]"
+            title="Reajustar meta de calorias, déficit e proteína"
+            @click="emit('open-goals')"
+          >
+            ⚙️ Reajustar meta
+          </button>
+          <span
+            class="rounded-full px-3 py-1 text-[11px] font-bold"
+            :class="{
+              'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30': calStatus.tone === 'deficit',
+              'bg-amber-500/15 text-amber-300 border border-amber-500/30': calStatus.tone === 'maintenance',
+              'bg-red-500/15 text-red-400 border border-red-500/30': calStatus.tone === 'surplus',
+              'bg-[var(--card2)] text-[var(--ink-dim)] border border-[var(--line)]': calStatus.tone === 'neutral'
+            }"
+          >
+            {{ calStatus.badge }}
+          </span>
+        </div>
       </div>
 
       <!-- Barra Calórica -->

@@ -22,6 +22,8 @@ export type AppModalType =
   | 'experiment'
   | 'tech-glossary'
   | 'tech-detail'
+  | 'workout-finish'
+  | 'weekly-checkin'
   | null;
 
 function defaultProgress(): WorkoutProgress {

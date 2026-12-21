@@ -200,6 +200,10 @@ function splitWidthStyle(item: SplitItem) {
 
     <!-- Barra de Ações Rápidas -->
     <div class="quick-toolbar">
+      <button class="quick-btn" type="button" @click="store.openModal('weekly-checkin')">
+        <span class="qbtn-icon">🏅</span>
+        <span class="qbtn-label">Check-in Semana</span>
+      </button>
       <button class="quick-btn" type="button" @click="store.openModal('progress')">
         <span class="qbtn-icon">📈</span>
         <span class="qbtn-label">Meu Progresso</span>
@@ -316,13 +320,27 @@ function splitWidthStyle(item: SplitItem) {
           />
         </div>
 
-        <button
-          class="reset-btn"
-          type="button"
-          @click="store.resetDay(store.currentPlan, effectiveDayKey)"
-        >
-          Desmarcar tudo do dia
-        </button>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="flex-1 cursor-pointer rounded-xl px-4 py-3 text-xs font-extrabold transition"
+            :class="
+              dayProgress.done > 0
+                ? 'bg-emerald-500 text-emerald-950 shadow-md hover:bg-emerald-400'
+                : 'border border-[var(--line)] bg-[var(--card2)] text-[var(--ink)] hover:border-[var(--ink-faint)]'
+            "
+            @click="store.openModal('workout-finish')"
+          >
+            🏁 Finalizar Treino de Hoje ({{ dayProgress.pct }}%)
+          </button>
+          <button
+            class="reset-btn !m-0"
+            type="button"
+            @click="store.resetDay(store.currentPlan, effectiveDayKey)"
+          >
+            Desmarcar tudo do dia
+          </button>
+        </div>
       </div>
     </main>
   </div>

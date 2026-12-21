@@ -1,4 +1,5 @@
-import type { DayKey, WorkoutProgress } from '../types/workout';
+import type { DayKey, WeightLogEntry, WorkoutProgress } from '../types/workout';
+import type { FoodItem, MealSlot } from '../data/foods';
 import { PLANS } from '../data/plans';
 import {
   computeOverloadStats,
@@ -7,11 +8,44 @@ import {
   setsCountFromScheme,
   todayStr
 } from './exerciseHelpers';
-import { buildDeficitCoachAdvice } from './dietAssistant';
+import { buildDeficitCoachAdvice, parseMealTextOffline } from './dietAssistant';
 
 const GEMINI_KEY_STORAGE = 'diet_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'diet_gemini_model';
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_RESOLVED_MODEL_STORAGE = 'diet_gemini_resolved_model';
+const DEFAULT_GEMINI_MODEL = 'auto';
+
+export type CoachAction =
+  | {
+      type: 'log-meal';
+      label: string;
+      meal: MealSlot;
+      items: Array<{
+        name: string;
+        amount: number;
+        unit: 'g' | 'ml' | 'un';
+        kcal: number;
+        protein: number;
+        carbs: number;
+        fat: number;
+      }>;
+    }
+  | {
+      type: 'swap-exercise';
+      label: string;
+      planKey: string;
+      dayKey: DayKey;
+      gi: number;
+      ei: number;
+      variantIdx: number;
+      variantName: string;
+    }
+  | {
+      type: 'update-diet-goals';
+      label: string;
+      calories: number;
+      protein: number;
+    };
 
 export interface CoachChatMessage {
   id: string;
@@ -20,6 +54,10 @@ export interface CoachChatMessage {
   timestamp: string;
   mode?: 'gemini' | 'offline';
   hasImage?: boolean;
+  status?: 'sent' | 'failed';
+  errorDetail?: string;
+  actions?: CoachAction[];
+  appliedActionIndices?: number[];
 }
 
 export interface CoachDietSnapshot {
@@ -40,6 +78,8 @@ export interface CoachDietSnapshot {
   weeklyLoggedDays: number;
   weeklyAvgKcal: number;
   weeklyAvgProtein: number;
+  recentWeights?: WeightLogEntry[];
+  weightDeltaKg?: number;
 }
 
 export interface CoachWorkoutSnapshot {
@@ -76,9 +116,115 @@ export function getStoredGeminiModel(): string {
 
 export function setStoredGeminiModel(model: string) {
   try {
-    localStorage.setItem(GEMINI_MODEL_STORAGE, model.trim() || DEFAULT_GEMINI_MODEL);
+    const clean = model.trim() || DEFAULT_GEMINI_MODEL;
+    localStorage.setItem(GEMINI_MODEL_STORAGE, clean);
+    localStorage.removeItem(GEMINI_RESOLVED_MODEL_STORAGE);
   } catch {
     /* ignore */
+  }
+}
+
+function scoreGeminiModel(id: string): number {
+  const lower = id.toLowerCase();
+  if (/embed|imagen|veo|tts|audio|live|aqa|robotics|computer-use/i.test(lower)) return -1000;
+  let score = 0;
+
+  const verMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
+  if (verMatch) {
+    score += Math.round(parseFloat(verMatch[1]) * 100);
+  }
+  if (lower.includes('flash')) score += 60;
+  if (lower.includes('pro')) score += 30;
+  if (lower.includes('lite')) score += 10;
+  if (lower.includes('exp') || lower.includes('preview')) score -= 25;
+  if (lower === 'gemini-3.5-flash-lite') score += 50;
+  return score;
+}
+
+export async function discoverCandidateGeminiModels(apiKey: string): Promise<string[]> {
+  const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`;
+  const res = await fetch(listUrl);
+  if (!res.ok) {
+    let apiErr = '';
+    try {
+      const errJson = await res.json();
+      apiErr = errJson?.error?.message || '';
+    } catch {
+      /* ignore */
+    }
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      throw new Error('Chave do Gemini inválida ou sem permissão. Confira sua API Key.');
+    }
+    throw new Error(apiErr || `Não foi possível listar modelos Gemini (${res.status}).`);
+  }
+
+  const data = (await res.json()) as {
+    models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+  };
+
+  const candidates = (data.models || [])
+    .filter(
+      (m) =>
+        m.name?.startsWith('models/gemini-') &&
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent')
+    )
+    .map((m) => m.name!.replace(/^models\//, ''))
+    .filter((id) => scoreGeminiModel(id) > 0)
+    .sort((a, b) => scoreGeminiModel(b) - scoreGeminiModel(a));
+
+  if (!candidates.length) {
+    throw new Error('Nenhum modelo Gemini compatível foi encontrado para esta API Key.');
+  }
+
+  return candidates;
+}
+
+function extractSuggestedModelFromError(apiDetail: string): string | null {
+  const match = apiDetail.match(/use\s+(?:models\/)?(gemini-[a-z0-9.-]+)/i);
+  return match ? match[1] : null;
+}
+
+async function resolveTargetModel(apiKey: string, requested?: string): Promise<string> {
+  const pref = requested && requested !== 'auto' ? requested : getStoredGeminiModel();
+  if (pref && pref !== 'auto') return pref;
+
+  try {
+    const cached = localStorage.getItem(GEMINI_RESOLVED_MODEL_STORAGE);
+    if (cached) return cached;
+  } catch {
+    /* ignore */
+  }
+
+  const candidates = await discoverCandidateGeminiModels(apiKey);
+  const chosen = candidates[0];
+  try {
+    localStorage.setItem(GEMINI_RESOLVED_MODEL_STORAGE, chosen);
+  } catch {
+    /* ignore */
+  }
+  return chosen;
+}
+
+async function postGenerateContent(
+  apiKey: string,
+  model: string,
+  body: Record<string, unknown>
+): Promise<Response> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+async function readApiErrorMessage(res: Response): Promise<string> {
+  try {
+    const errJson = await res.json();
+    return errJson?.error?.message || '';
+  } catch {
+    return '';
   }
 }
 
@@ -93,9 +239,6 @@ export async function callGeminiGenerateContent(params: {
   responseMimeType?: string;
   temperature?: number;
 }): Promise<string> {
-  const model = params.model || getStoredGeminiModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(params.apiKey.trim())}`;
-
   const body: Record<string, unknown> = {
     contents: params.contents,
     generationConfig: {
@@ -108,20 +251,68 @@ export async function callGeminiGenerateContent(params: {
     body.systemInstruction = { parts: [{ text: params.systemInstruction }] };
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
+  let model = await resolveTargetModel(params.apiKey, params.model);
+  let res = await postGenerateContent(params.apiKey, model, body);
+  let apiDetail = '';
+
+  // Se o modelo selecionado/antigo deu 404, usa a sugestão da própria API ou testa os candidatos ativos
+  if (res.status === 404) {
+    apiDetail = await readApiErrorMessage(res);
+    try {
+      localStorage.removeItem(GEMINI_RESOLVED_MODEL_STORAGE);
+    } catch {
+      /* ignore */
+    }
+
+    const tried = new Set<string>([model]);
+    const hinted = extractSuggestedModelFromError(apiDetail);
+    let listCandidates: string[] = [];
+    try {
+      listCandidates = await discoverCandidateGeminiModels(params.apiKey);
+    } catch {
+      /* ignore */
+    }
+
+    const retryQueue = [
+      ...(hinted ? [hinted] : []),
+      'gemini-3.5-flash-lite',
+      ...listCandidates
+    ].filter((c) => c && !tried.has(c));
+
+    for (const candidate of retryQueue.slice(0, 4)) {
+      tried.add(candidate);
+      model = candidate;
+      res = await postGenerateContent(params.apiKey, candidate, body);
+      if (res.ok) {
+        try {
+          localStorage.setItem(GEMINI_RESOLVED_MODEL_STORAGE, candidate);
+          localStorage.setItem(GEMINI_MODEL_STORAGE, candidate);
+        } catch {
+          /* ignore */
+        }
+        break;
+      }
+      if (res.status !== 404) break;
+    }
+  }
 
   if (!res.ok) {
+    if (!apiDetail) apiDetail = await readApiErrorMessage(res);
     if (res.status === 400 || res.status === 401 || res.status === 403) {
-      throw new Error('Chave do Gemini inválida ou sem permissão. Confira sua API Key.');
+      throw new Error(
+        apiDetail
+          ? `Erro de chave/requisição Gemini: ${apiDetail}`
+          : 'Chave do Gemini inválida ou sem permissão. Confira sua API Key.'
+      );
     }
     if (res.status === 429) {
       throw new Error('Limite gratuito da API atingido temporariamente. Aguarde alguns segundos.');
     }
-    throw new Error(`Erro na API Gemini (${res.status}).`);
+    throw new Error(
+      apiDetail
+        ? `Erro na API Gemini (${res.status} · modelo ${model}): ${apiDetail}`
+        : `Erro na API Gemini (${res.status} · modelo ${model}).`
+    );
   }
 
   const data = await res.json();
@@ -142,6 +333,10 @@ export function buildLiveWorkoutStats(workout: CoachWorkoutSnapshot) {
   let totalSets = 0;
   let doneSets = 0;
   const exerciseSummaries: Array<{
+    gi: number;
+    ei: number;
+    activeVariantIdx: number;
+    variants: string[];
     name: string;
     scheme: string;
     doneSets: number;
@@ -188,6 +383,10 @@ export function buildLiveWorkoutStats(workout: CoachWorkoutSnapshot) {
         );
 
         exerciseSummaries.push({
+          gi,
+          ei,
+          activeVariantIdx: vIdx,
+          variants,
           name: activeName,
           scheme: ex.scheme,
           doneSets: setsDone,
@@ -205,6 +404,7 @@ export function buildLiveWorkoutStats(workout: CoachWorkoutSnapshot) {
   const weeklyVolume = computeWeeklySummary(workout.currentPlan);
 
   return {
+    planKey: workout.currentPlan,
     planLabel: plan.label,
     planDesc: plan.desc,
     division: plan.division || '',
@@ -232,14 +432,16 @@ export function buildLiveAppContextPrompt(
   const exercisesText = ws.exerciseSummaries.length
     ? ws.exerciseSummaries
         .map((e, idx) => {
+          const altsStr = e.variants.map((v, vi) => `${vi}:${v}`).join(' | ');
           const parts = [
-            `${idx + 1}. ${e.name} (${e.scheme}, ${e.doneSets}/${e.totalSets} feitas)`
+            `${idx + 1}. [gi=${e.gi}, ei=${e.ei}, ativo=${e.activeVariantIdx}] ${e.name} (${e.scheme}, ${e.doneSets}/${e.totalSets} feitas)`
           ];
           if (e.advanced) parts.push(`[Técnica: ${e.advanced}]`);
           if (e.todayLogsText) parts.push(`Hoje: ${e.todayLogsText}`);
           if (e.lastSummary) parts.push(`Última: ${e.lastSummary}`);
           if (e.bestPrevWeight > 0) parts.push(`Recorde anterior: ${e.bestPrevWeight}kg`);
           if (e.isPR) parts.push(`🏆 PR HOJE!`);
+          parts.push(`Variações=[${altsStr}]`);
           return parts.join(' · ');
         })
         .join('\n')
@@ -249,10 +451,19 @@ export function buildLiveAppContextPrompt(
     ? diet.dayEntriesSummary.join(' | ')
     : 'Nenhum alimento lançado ainda hoje.';
 
+  const weightsText = diet.recentWeights?.length
+    ? diet.recentWeights
+        .slice(-5)
+        .map((w) => `${w.date}:${w.weight}kg`)
+        .join(', ') +
+      (diet.recentWeights.length >= 2 ? ` (variação: ${diet.weightDeltaKg || 0} kg)` : '')
+    : 'Sem pesagens históricas registradas ainda.';
+
   return `DADOS AO VIVO DO FELIPE NESTE MOMENTO:
 
 [PERFIL & DIETA]
 - Peso atual: ${diet.weight} kg | Altura: ${diet.height} cm | Peso alvo: ${diet.targetWeight} kg
+- Histórico recente na balança: ${weightsText}
 - TMB: ${diet.bmr} kcal | GCD (Manutenção): ${diet.tdee} kcal
 - Modo atual: ${diet.mode === 'deficit' ? `Déficit (-${diet.customDeficit} kcal/dia)` : 'Manutenção'} -> Meta diária: ${diet.targetCals} kcal
 - Metas de macros: Proteína ${diet.protTarget}g | Carboidrato ${diet.carbTarget}g | Gordura ${diet.fatTarget}g
@@ -261,7 +472,7 @@ export function buildLiveAppContextPrompt(
 - Refeições de hoje: ${dietItemsText}
 - Semana (últimos 7 dias, ${diet.weeklyLoggedDays}/7 preenchidos): saldo acumulado ${diet.weeklyAccumulatedBalance} kcal | média ${diet.weeklyAvgKcal} kcal/dia e ${diet.weeklyAvgProtein}g prot/dia
 
-[TREINO ATUAL]
+[TREINO ATUAL (planKey=${ws.planKey}, dayKey=${ws.dayKey})]
 - Plano ativo: ${ws.planLabel} (${ws.division}) — ${ws.planDesc}
 - Foco estético: ${ws.foco || 'Hipertrofia estética'}
 - Volume semanal do plano: ${volumeStr}
@@ -269,6 +480,102 @@ export function buildLiveAppContextPrompt(
 - Progresso de hoje: ${ws.doneSets}/${ws.totalSets} séries concluídas
 - Exercícios do dia:
 ${exercisesText}`;
+}
+
+function sanitizeCoachActions(rawList: unknown): CoachAction[] {
+  if (!Array.isArray(rawList)) return [];
+  const actions: CoachAction[] = [];
+
+  for (const raw of rawList) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Record<string, unknown>;
+
+    if (item.type === 'log-meal' && Array.isArray(item.items) && item.items.length) {
+      const meal: MealSlot =
+        item.meal === 'cafe' || item.meal === 'almoco' || item.meal === 'lanche' || item.meal === 'janta'
+          ? item.meal
+          : 'almoco';
+      const parsedItems = item.items
+        .filter((it) => it && typeof (it as Record<string, unknown>).name === 'string')
+        .map((it) => {
+          const obj = it as Record<string, unknown>;
+          return {
+            name: String(obj.name).trim(),
+            amount: Math.max(0.1, Number(obj.amount) || 1),
+            unit: (obj.unit === 'ml' || obj.unit === 'un' ? obj.unit : 'g') as 'g' | 'ml' | 'un',
+            kcal: Math.max(0, Math.round(Number(obj.kcal) || 0)),
+            protein: Math.max(0, Math.round((Number(obj.protein) || 0) * 10) / 10),
+            carbs: Math.max(0, Math.round((Number(obj.carbs) || 0) * 10) / 10),
+            fat: Math.max(0, Math.round((Number(obj.fat) || 0) * 10) / 10)
+          };
+        });
+      if (parsedItems.length) {
+        actions.push({
+          type: 'log-meal',
+          label:
+            typeof item.label === 'string' && item.label.trim()
+              ? item.label.trim()
+              : `+ Lançar ${parsedItems.length} item(ns) no Diário`,
+          meal,
+          items: parsedItems
+        });
+      }
+    } else if (
+      item.type === 'swap-exercise' &&
+      typeof item.planKey === 'string' &&
+      typeof item.dayKey === 'string'
+    ) {
+      const gi = Number(item.gi);
+      const ei = Number(item.ei);
+      const variantIdx = Number(item.variantIdx);
+      if (Number.isInteger(gi) && Number.isInteger(ei) && Number.isInteger(variantIdx) && variantIdx >= 0) {
+        actions.push({
+          type: 'swap-exercise',
+          label:
+            typeof item.label === 'string' && item.label.trim()
+              ? item.label.trim()
+              : `🔁 Trocar para ${String(item.variantName || 'opção sugerida')}`,
+          planKey: item.planKey,
+          dayKey: item.dayKey as DayKey,
+          gi,
+          ei,
+          variantIdx,
+          variantName: String(item.variantName || 'Substituto')
+        });
+      }
+    } else if (item.type === 'update-diet-goals') {
+      const calories = Math.round(Number(item.calories) || 0);
+      const protein = Math.round(Number(item.protein) || 0);
+      if (calories >= 1200 && protein >= 60) {
+        actions.push({
+          type: 'update-diet-goals',
+          label:
+            typeof item.label === 'string' && item.label.trim()
+              ? item.label.trim()
+              : `🎯 Aplicar meta (${calories} kcal · ${protein}g P)`,
+          calories,
+          protein
+        });
+      }
+    }
+  }
+  return actions.slice(0, 3);
+}
+
+export function extractCoachActions(rawText: string): { text: string; actions: CoachAction[] } {
+  const regex = /```coach_action\s*([\s\S]*?)```/i;
+  const match = rawText.match(regex);
+  if (!match) return { text: rawText.trim(), actions: [] };
+
+  let actions: CoachAction[] = [];
+  try {
+    actions = sanitizeCoachActions(JSON.parse(match[1].trim()));
+  } catch {
+    actions = [];
+  }
+
+  const cleanText = rawText.replace(regex, '').trim();
+  return { text: cleanText, actions };
 }
 
 export async function askCoachWithGemini(params: {
@@ -280,7 +587,7 @@ export async function askCoachWithGemini(params: {
   imageMimeType?: string;
   workout: CoachWorkoutSnapshot;
   diet: CoachDietSnapshot;
-}): Promise<string> {
+}): Promise<{ text: string; actions: CoachAction[] }> {
   const contextBlock = buildLiveAppContextPrompt(params.workout, params.diet);
 
   const systemInstruction = `Você é o Coach Pessoal completo do Felipe (Personal Trainer especialista em biomecânica/hipertrofia + Nutricionista Esportivo) integrado dentro do app dele.
@@ -288,11 +595,18 @@ Responda sempre em português brasileiro claro, direto, motivador e prático.
 Use os dados reais abaixo (treinos, cargas, histórico, déficit calórico, macros e semana) para dar respostas personalizadas com números concretos.
 Quando sugerir ajustes de carga, substituições de exercícios ou refeições, vá direto ao ponto em tópicos curtos fáceis de ler no celular.
 
+AÇÕES EXECUTÁVEIS NO APP (MUITO IMPORTANTE):
+Somente quando fizer sentido direto para o que o Felipe pediu (por exemplo: ele relatou alimentos que comeu para lançar, pediu para trocar um exercício por outra variação listada, ou pediu para ajustar a meta de kcal/proteína), inclua NO FINAL da resposta um bloco \`\`\`coach_action contendo um array JSON com 1 a 2 ações no formato:
+- Lançar refeição: {"type":"log-meal","label":"+ Lançar no Almoço","meal":"almoco","items":[{"name":"Arroz cozido","amount":105,"unit":"g","kcal":136,"protein":2.6,"carbs":29.4,"fat":0.2}]}
+- Trocar variação do exercício (use exatamente planKey, dayKey, gi, ei e índice da Variações listada): {"type":"swap-exercise","label":"🔁 Trocar para Supino Reto Máquina","planKey":"rec","dayKey":"seg","gi":0,"ei":0,"variantIdx":1,"variantName":"Supino Reto Máquina"}
+- Ajustar meta manual de dieta: {"type":"update-diet-goals","label":"🎯 Aplicar 1900 kcal · 150g P","calories":1900,"protein":150}
+Se for só dúvida explicativa sem alteração pedida, NÃO inclua bloco coach_action.
+
 ${contextBlock}`;
 
   const recent = params.history.slice(-8);
   const contents: Array<{
-    role: 'user' | 'model';
+    role?: 'user' | 'model';
     parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }>;
   }> = recent.map((m) => ({
     role: m.role === 'user' ? 'user' : 'model',
@@ -312,20 +626,22 @@ ${contextBlock}`;
   }
   contents.push({ role: 'user', parts: currentParts });
 
-  return callGeminiGenerateContent({
+  const raw = await callGeminiGenerateContent({
     apiKey: params.apiKey,
     model: params.model,
     systemInstruction,
     contents,
     temperature: 0.45
   });
+  return extractCoachActions(raw);
 }
 
 export function buildOfflineCoachReply(
   question: string,
   workout: CoachWorkoutSnapshot,
-  diet: CoachDietSnapshot
-): string {
+  diet: CoachDietSnapshot,
+  allFoods: FoodItem[] = []
+): { text: string; actions: CoachAction[] } {
   const q = question.toLowerCase();
   const ws = buildLiveWorkoutStats(workout);
   const dietAdvice = buildDeficitCoachAdvice({
@@ -338,6 +654,28 @@ export function buildOfflineCoachReply(
     weeklyLoggedDays: diet.weeklyLoggedDays
   });
 
+  const actions: CoachAction[] = [];
+  if (allFoods.length) {
+    const parsedFood = parseMealTextOffline(question, allFoods);
+    if (parsedFood.matched.length) {
+      const targetMeal = parsedFood.detectedMeal || 'almoco';
+      actions.push({
+        type: 'log-meal',
+        label: `+ Lançar ${parsedFood.matched.length} item(ns) no Diário (${parsedFood.totals.kcal} kcal)`,
+        meal: targetMeal,
+        items: parsedFood.matched.map((m) => ({
+          name: m.food.name,
+          amount: m.amount,
+          unit: m.unit,
+          kcal: m.kcal,
+          protein: m.protein,
+          carbs: m.carbs,
+          fat: m.fat
+        }))
+      });
+    }
+  }
+
   const asksDiet =
     /(dieta|deficit|déficit|caloria|kcal|comer|comida|proteina|proteína|carbo|macro|peso|emagrec|secar|semana|almoco|almoço|janta|cafe|café)/i.test(
       q
@@ -349,7 +687,17 @@ export function buildOfflineCoachReply(
 
   const lines: string[] = [];
 
-  if (asksWorkout || !asksDiet) {
+  if (actions.length && actions[0].type === 'log-meal') {
+    const logAct = actions[0];
+    lines.push(`🍽️ **Alimentos identificados no texto (${logAct.items.length}):**`);
+    logAct.items.forEach((it) => {
+      lines.push(`• ${it.name} (${it.amount}${it.unit}): ${it.kcal} kcal · P ${it.protein}g`);
+    });
+    lines.push(`Toque no botão abaixo para lançar direto no seu Diário!`);
+    lines.push('');
+  }
+
+  if (asksWorkout || (!asksDiet && !actions.length)) {
     lines.push(`🏋️ **Resumo do Treino (${ws.planLabel} — ${ws.dayLabel}):**`);
     lines.push(
       `• Hoje: **${ws.dayTitle}** (${ws.doneSets}/${ws.totalSets} séries concluídas).`
@@ -388,8 +736,8 @@ export function buildOfflineCoachReply(
   }
 
   lines.push(
-    `\n✨ *Modo Offline ativo: para perguntas livres, planos de refeições personalizados ou análise de fotos, conecte sua chave gratuita do Google Gemini no botão **⚙️ Gemini Key** acima.*`
+    `\n✨ *Modo Offline ativo: conecte sua chave gratuita em **⚙️ Key** para estimar pratos livres, fotos e sugestões personalizadas de treino.*`
   );
 
-  return lines.join('\n');
+  return { text: lines.join('\n'), actions };
 }
