@@ -1120,5 +1120,671 @@ export const PLANS_PART: Record<string, WorkoutPlan> = {
         "muscles": "Costas (Espessura / Remadas) + Bíceps & Tríceps Juntos"
       }
     }
+  },
+  "vanc": {
+    "label": "🎯 V-Shape & Cintura (Âncoras + Pump)",
+    "desc": "5 treinos — Push / Pull / Pernas / Peito+Costas alternados / Ombro+Braços 3D com ciclo de Âncoras (8 sem) e regra de prioridade para semana corrida.",
+    "category": "A",
+    "tags": [
+      "5 DIAS",
+      "V-SHAPE",
+      "ÂNCORAS",
+      "BRAÇOS 3D"
+    ],
+    "meta": {
+      "foco": "Largura de costas (V), deltoide lateral, peito forte (~20s) e braços 3D sem sobrecarregar em déficit",
+      "frequencia": "5 treinos (ou 3–4 dias na semana corrida: Pull → Push → Pernas → Ombro+Braços)",
+      "estilo": "Âncoras fixas 8 sem (RIR 1–3) + séries alternadas + superséries de braço",
+      "fase": "Definição / Recomposição (1.850–1.950 kcal · 135–155g Prot)"
+    },
+    "days": {
+      "seg": {
+        "label": "Treino 1",
+        "color": "seg",
+        "title": "Push — Peito + Ombro + Tríceps (3 Porções)",
+        "note": "Semana corrida/Natal: se só puder treinar 3–4 dias, siga a ordem Pull → Push → Pernas → Ombro+Braços. Pare com 1–3 reps de reserva; em dias de sono ruim use máquina/Smith nas âncoras.",
+        "groups": [
+          {
+            "name": "Peito (Ativação + Base)",
+            "total": "11 séries",
+            "split": [
+              [
+                "Superior",
+                "seg",
+                45
+              ],
+              [
+                "Médio",
+                "ter",
+                36
+              ],
+              [
+                "Inferior",
+                "qua",
+                19
+              ]
+            ],
+            "exercises": [
+              {
+                "name": "Pec Deck (Voador)",
+                "scheme": "2×12–15",
+                "target": "Pré-exaustão controlada do peitoral — aquecer articulação e ativar conexão mente-músculo SEM ir até a falha.",
+                "anchor": false,
+                "alts": [
+                  "Crossover na polia alta",
+                  "Crucifixo com halteres no banco reto",
+                  "Flexão de braço controlada"
+                ],
+                "how": "2 séries leves apenas para ativar e bombear sangue para o peitoral antes das âncoras pesadas. Não leve até a falha."
+              },
+              {
+                "name": "Supino inclinado com halteres",
+                "scheme": "4×6–10",
+                "target": "Peitoral superior (feixe clavicular) — constrói o colo alto e cheio.",
+                "anchor": true,
+                "alts": [
+                  "Supino inclinado no Smith",
+                  "Supino inclinado articulado (Máquina)",
+                  "Supino inclinado com barra"
+                ],
+                "how": "Banco a 30°–40°, escápulas travadas. Desça em 2–3s com cotovelos a 45°–60°. Suba firme com pirâmide invertida ou séries pesadas controladas."
+              },
+              {
+                "name": "Supino reto no Smith",
+                "scheme": "3×8–10",
+                "target": "Peitoral médio (esternocostal) com estabilidade máxima.",
+                "anchor": false,
+                "alts": [
+                  "Supino reto com halteres",
+                  "Supino reto articulado (Máquina)",
+                  "Supino reto com barra"
+                ],
+                "how": "Barra guiada alinhada à linha inferior do peito/mamilos. Controle a descida e empurre mantendo as escápulas coladas ao banco."
+              },
+              {
+                "name": "Crossover na polia alta",
+                "scheme": "2×12–15",
+                "target": "Peitoral inferior e miolo do peito.",
+                "alts": [
+                  "Mergulho nas paralelas ou máquina",
+                  "Crucifixo declinado com halteres",
+                  "Pec Deck (Voador)"
+                ],
+                "how": "Polias no topo, tronco levemente inclinado. Cruze as mãos à frente do umbigo segurando 1s no pico."
+              }
+            ]
+          },
+          {
+            "name": "Ombros (Âncoras do V-Shape)",
+            "total": "6 séries",
+            "exercises": [
+              {
+                "name": "Desenvolvimento com halteres",
+                "scheme": "3×8–10",
+                "target": "Deltoide anterior e ombro geral.",
+                "anchor": true,
+                "alts": [
+                  "Desenvolvimento na máquina articulada",
+                  "Desenvolvimento no Smith",
+                  "Desenvolvimento militar com barra"
+                ],
+                "how": "Banco a ~75°–80°. Cotovelos levemente à frente do tronco (~60°). Empurre sem bater os halteres no topo."
+              },
+              {
+                "name": "Elevação lateral",
+                "scheme": "3×12–15",
+                "target": "Deltoide lateral — principal responsável pela largura de ombros no shape em V.",
+                "advanced": "🔥 Drop-set na última",
+                "anchor": true,
+                "alts": [
+                  "Elevação lateral na polia",
+                  "Elevação lateral na máquina",
+                  "Elevação lateral inclinada no banco"
+                ],
+                "how": "Suba no plano escapular até a altura dos ombros, segure meio segundo e desça controlando. Faça drop-set apenas na última série."
+              }
+            ]
+          },
+          {
+            "name": "Tríceps (3 Porções)",
+            "total": "6 séries",
+            "exercises": [
+              {
+                "name": "Tríceps francês na polia com corda",
+                "scheme": "2×10–12",
+                "target": "Cabeça longa do tríceps (maior volume do braço).",
+                "alts": [
+                  "Tríceps francês com halteres",
+                  "Tríceps testa com barra W",
+                  "Tríceps francês unilateral com halter"
+                ],
+                "how": "De costas para a polia, braços acima da cabeça, estenda os cotovelos à frente mantendo os ombros estáveis."
+              },
+              {
+                "name": "Tríceps pulley com corda",
+                "scheme": "2×10–12",
+                "target": "Cabeça lateral do tríceps (contorno externo em ferradura).",
+                "alts": [
+                  "Tríceps pulley com barra",
+                  "Tríceps na máquina articulada",
+                  "Tríceps coice na polia"
+                ],
+                "how": "Cotovelos colados ao tronco. Abra as pontas da corda na base espremendo por 1 segundo."
+              },
+              {
+                "name": "Tríceps unilateral na polia",
+                "scheme": "2×10–12",
+                "target": "Cabeça medial e refinamento unilateral com pegada invertida/supinada.",
+                "alts": [
+                  "Tríceps pulley pegada invertida (barra)",
+                  "Tríceps pulley com barra",
+                  "Tríceps coice unilateral com halter"
+                ],
+                "how": "Segure o puxador com a palma para cima (pegada invertida). Estenda o braço até travar a contração sem mover o ombro."
+              }
+            ]
+          }
+        ]
+      },
+      "ter": {
+        "label": "Treino 2",
+        "color": "ter",
+        "title": "Pull — Costas (V), Posterior & Bíceps (3 Porções)",
+        "note": "Prioridade #1 na semana corrida/Natal! Puxada aberta + Remada curvada podem ser alternadas se precisar ganhar tempo.",
+        "groups": [
+          {
+            "name": "Costas (Largura + Espessura)",
+            "total": "14 séries",
+            "split": [
+              [
+                "Largura (Lat)",
+                "seg",
+                50
+              ],
+              [
+                "Espessura / Meio",
+                "ter",
+                50
+              ]
+            ],
+            "exercises": [
+              {
+                "name": "Puxada alta aberta",
+                "scheme": "4×8–12",
+                "target": "Dorsal superior e redondos — abre as costas em V.",
+                "anchor": true,
+                "alts": [
+                  "Barra fixa (ou no Graviton)",
+                  "Puxada aberta na máquina articulada",
+                  "Pulldown unilateral na polia"
+                ],
+                "how": "Abaixe os ombros antes de puxar os cotovelos rumo ao quadril até a barra passar o queixo."
+              },
+              {
+                "name": "Remada curvada",
+                "scheme": "4×6–10",
+                "target": "Espessura geral de dorsal, romboides e trapézio médio.",
+                "anchor": true,
+                "alts": [
+                  "Remada na máquina articulada (Peito apoiado)",
+                  "Remada cavalinho",
+                  "Remada baixa com triângulo"
+                ],
+                "how": "Coluna neutra inclinada a ~45°, abdômen travado. Puxe a barra até a linha do umbigo espremendo as escápulas."
+              },
+              {
+                "name": "Puxada alta com triângulo",
+                "scheme": "3×8–12",
+                "target": "Dorsal baixa/média (feixe inferior) para profundidade de costas.",
+                "advanced": "🔥 Rest-pause na última",
+                "alts": [
+                  "Puxada supinada",
+                  "Pulldown unilateral na polia",
+                  "Puxada neutra na máquina"
+                ],
+                "how": "Pegada neutra no triângulo. Puxe os cotovelos colados ao tronco até o peito alto e faça rest-pause apenas na última série."
+              },
+              {
+                "name": "Pullover na polia",
+                "scheme": "3×12–15",
+                "target": "Isolamento puro de latíssimo para alongar e marcar a asa dorsal.",
+                "anchor": true,
+                "alts": [
+                  "Pullover com barra reta na polia",
+                  "Pullover com halter no banco",
+                  "Pullover na máquina"
+                ],
+                "how": "Braços quase estendidos. Puxe com as dorsais em arco da altura da testa até as coxas sem usar tríceps."
+              }
+            ]
+          },
+          {
+            "name": "Deltoide Posterior",
+            "total": "3 séries",
+            "exercises": [
+              {
+                "name": "Crucifixo inverso",
+                "scheme": "3×12–15",
+                "target": "Deltoide posterior (postura aberta e aspecto 3D de perfil/costas).",
+                "alts": [
+                  "Crucifixo inverso na máquina (Peck Deck invertido)",
+                  "Face pull na polia",
+                  "Crucifixo inverso na polia"
+                ],
+                "how": "Abra os braços para trás com cotovelos semiflexionados mantendo o trapézio relaxado longe das orelhas."
+              }
+            ]
+          },
+          {
+            "name": "Bíceps (3 Porções)",
+            "total": "6 séries",
+            "exercises": [
+              {
+                "name": "Rosca inclinada",
+                "scheme": "2×10–12",
+                "target": "Cabeça longa do bíceps (alongamento máximo e pico).",
+                "alts": [
+                  "Rosca no cabo atrás do corpo (Bayesian curl)",
+                  "Rosca alternada inclinada com halteres",
+                  "Rosca direta com barra W"
+                ],
+                "how": "Banco a 45°–60°, braços soltos atrás do tronco. Suba sem jogar os cotovelos para frente."
+              },
+              {
+                "name": "Rosca Scott",
+                "scheme": "2×10–12",
+                "target": "Cabeça curta do bíceps (enchimento frontal do braço).",
+                "alts": [
+                  "Rosca concentrada com halter",
+                  "Rosca Scott na máquina",
+                  "Rosca direta na polia"
+                ],
+                "how": "Tríceps apoiado no banco Scott. Desça até quase estender sem dar tranco na base."
+              },
+              {
+                "name": "Rosca martelo",
+                "scheme": "2×10–12",
+                "target": "Braquial e antebraço para braço largo visto de frente.",
+                "alts": [
+                  "Rosca martelo na polia com corda",
+                  "Rosca martelo cross-body com halteres",
+                  "Rosca inversa com barra W"
+                ],
+                "how": "Pegada neutra (polegar para cima) com controle na descida de 2–3 segundos."
+              }
+            ]
+          }
+        ]
+      },
+      "qua": {
+        "label": "Treino 3",
+        "color": "qua",
+        "title": "Pernas Completo + Abdômen",
+        "note": "Dia 4 da semana no papel é Descanso ativo (20–30 min caminhada/bike). Aqui focamos pernas 1x por semana com técnica limpa.",
+        "groups": [
+          {
+            "name": "Quadríceps",
+            "total": "10 séries",
+            "exercises": [
+              {
+                "name": "Hack machine",
+                "scheme": "4×8–12",
+                "target": "Quadríceps geral com alta estabilidade de lombar e progressão segura.",
+                "anchor": true,
+                "alts": [
+                  "Agachamento livre com barra",
+                  "Agachamento no Smith",
+                  "Leg press 45°"
+                ],
+                "how": "Pés na largura dos ombros alinhados com os joelhos. Desça fundo sem tirar a lombar do encosto."
+              },
+              {
+                "name": "Leg press 45°",
+                "scheme": "3×10–12",
+                "target": "Quadríceps e glúteos com foco técnico e amplitude total.",
+                "alts": [
+                  "Passada / Afundo com halteres",
+                  "Agachamento búlgaro com halteres",
+                  "Agachamento no Smith"
+                ],
+                "how": "Calcanhares firmes na plataforma, não trave os joelhos no topo e não tire o quadril do banco embaixo."
+              },
+              {
+                "name": "Cadeira extensora",
+                "scheme": "3×12–15",
+                "target": "Isolamento direto dos quatro feixes do quadríceps (recortes da coxa).",
+                "advanced": "🔥 Drop-set na última",
+                "alts": [
+                  "Cadeira extensora unilateral",
+                  "Sissy squat apoiado",
+                  "Agachamento búlgaro com halteres"
+                ],
+                "how": "Segure 1s no topo da extensão completa e desça em 2–3 segundos. Drop-set só na última."
+              }
+            ]
+          },
+          {
+            "name": "Posteriores, Glúteo & Panturrilha",
+            "total": "12 séries",
+            "exercises": [
+              {
+                "name": "Mesa flexora",
+                "scheme": "4×10–12",
+                "target": "Posterior de coxa (isquiotibiais) com quadril estendido.",
+                "anchor": false,
+                "alts": [
+                  "Cadeira flexora (sentada)",
+                  "Flexora unilateral em pé",
+                  "Stiff com barra ou halteres"
+                ],
+                "how": "Quadril colado no banco sem levantar o bumbum ao puxar. Controle total na volta."
+              },
+              {
+                "name": "Cadeira flexora (sentada)",
+                "scheme": "3×10–12",
+                "target": "Posterior de coxa (alongamento máximo) ou glúteo máximo.",
+                "alts": [
+                  "Hip thrust (Elevação pélvica)",
+                  "Levantamento terra romeno (RDL)",
+                  "Mesa flexora"
+                ],
+                "how": "Trave a almofada sobre as coxas, curve levemente o tronco à frente para aumentar a tensão nos posteriores."
+              },
+              {
+                "name": "Cadeira abdutora",
+                "scheme": "2×15",
+                "target": "Glúteo médio (estabilidade pélvica e estética lateral do quadril).",
+                "alts": [
+                  "Abdução no cabo",
+                  "Passada / Afundo com halteres",
+                  "Hip thrust (Elevação pélvica)"
+                ],
+                "how": "Abra as pernas com força controlada sem usar impulso e segure 1s aberto."
+              },
+              {
+                "name": "Panturrilha em pé",
+                "scheme": "3×12–15",
+                "target": "Gastrocnêmio (volume principal da panturrilha).",
+                "alts": [
+                  "Panturrilha no leg press",
+                  "Panturrilha sentado",
+                  "Panturrilha unilateral com halter"
+                ],
+                "how": "Alongue completo por 2s embaixo e suba máximo com pausa de 1s no topo."
+              }
+            ]
+          },
+          {
+            "name": "Core / Abdômen",
+            "total": "6 séries na semana (3 hoje + prancha/polia)",
+            "exercises": [
+              {
+                "name": "Abdominal na polia",
+                "scheme": "3×12–15",
+                "target": "Reto abdominal com carga ajustável sem engrossar a cintura.",
+                "alts": [
+                  "Elevação de pernas",
+                  "Abdominal infra no banco",
+                  "Prancha abdominal com contração ativa"
+                ],
+                "how": "Flexione a coluna enrolando as costelas em direção ao umbigo mantendo o quadril imóvel."
+              },
+              {
+                "name": "Elevação de pernas",
+                "scheme": "3×12–15",
+                "target": "Porção inferior do abdômen (infra).",
+                "alts": [
+                  "Prancha abdominal com contração ativa",
+                  "Abdominal infra no banco",
+                  "Abdominal na polia"
+                ],
+                "how": "Eleve os joelhos/pernas girando a pelve levemente para cima, descendo sem balançar."
+              }
+            ]
+          }
+        ]
+      },
+      "qui": {
+        "label": "Treino 4",
+        "color": "qui",
+        "title": "Peito + Costas + Trapézio (Séries Alternadas)",
+        "note": "Faça em SÉRIES ALTERNADAS (1 série de peito → 45–60s → 1 série de costas) para economizar tempo mantendo densidade alta com RIR 1–2.",
+        "groups": [
+          {
+            "name": "Peito & Costas — Bloco 1 (Alternado)",
+            "total": "6 + 6 séries",
+            "exercises": [
+              {
+                "name": "Supino inclinado 30°",
+                "scheme": "3×8–12",
+                "target": "Peitoral superior com pausa de 1s embaixo para tensão pura.",
+                "alts": [
+                  "Supino inclinado no Smith",
+                  "Supino inclinado articulado (Máquina)",
+                  "Supino inclinado com halteres"
+                ],
+                "how": "Desça até a linha do peito alto, faça pausa curta (1s) sem perder postura e empurre firme. Alterne com a remada baixa."
+              },
+              {
+                "name": "Remada baixa com triângulo",
+                "scheme": "3×8–12",
+                "target": "Espessura média das costas alternada com o supino inclinado.",
+                "alts": [
+                  "Remada na máquina articulada (Peito apoiado)",
+                  "Remada curvada",
+                  "Remada unilateral (Serrote)"
+                ],
+                "how": "Coluna ereta, puxe o triângulo até o umbigo espremendo as escápulas por 1s."
+              }
+            ]
+          },
+          {
+            "name": "Peito & Costas — Bloco 2 (Alternado)",
+            "total": "6 + 6 séries",
+            "exercises": [
+              {
+                "name": "Supino reto articulado (Máquina)",
+                "scheme": "3×8–12",
+                "target": "Peitoral médio estável alternado com remada unilateral.",
+                "alts": [
+                  "Supino reto no Smith",
+                  "Supino reto com halteres",
+                  "Supino reto com barra"
+                ],
+                "how": "Empurre convergindo para o centro e volte em 2–3 segundos mantendo ombros para baixo."
+              },
+              {
+                "name": "Remada unilateral (Serrote)",
+                "scheme": "3×10–12",
+                "target": "Latíssimo inferior e correção de assimetria esquerda/direita.",
+                "alts": [
+                  "Remada unilateral na polia baixa",
+                  "Remada na máquina articulada (Peito apoiado)",
+                  "Remada cavalinho"
+                ],
+                "how": "Puxe o halter em direção ao bolso/quadril (não vertical para cima) alongando bem na descida."
+              }
+            ]
+          },
+          {
+            "name": "Acabamento Peito + Posterior + Trapézio",
+            "total": "9 séries",
+            "exercises": [
+              {
+                "name": "Crucifixo inclinado",
+                "scheme": "3×12–15",
+                "target": "Alongamento de peitoral superior (alterne com Face pull).",
+                "alts": [
+                  "Crossover na polia baixa",
+                  "Pec Deck (Voador)",
+                  "Crossover na polia alta"
+                ],
+                "how": "Braços abertos em arco, cotovelos fixos em leve flexão, desça alongando sem dor no ombro."
+              },
+              {
+                "name": "Face pull",
+                "scheme": "3×12–15",
+                "target": "Deltoide posterior, manguito rotador e saúde escapular.",
+                "alts": [
+                  "Crucifixo inverso",
+                  "Crucifixo inverso na máquina",
+                  "Remada alta aberta na polia"
+                ],
+                "how": "Puxe a corda na direção da testa abrindo cotovelos e girando os polegares para trás."
+              },
+              {
+                "name": "Encolhimento (Trapézio)",
+                "scheme": "3×10–12",
+                "target": "Trapézio superior sem perder controle escapular.",
+                "alts": [
+                  "Encolhimento com barra pela frente",
+                  "Encolhimento na máquina articulada ou Smith",
+                  "Encolhimento na polia baixa com barra"
+                ],
+                "how": "Suba os ombros reto rumo às orelhas, segure 2s e desça completo (nunca faça giros)."
+              }
+            ]
+          }
+        ]
+      },
+      "sex": {
+        "label": "Treino 5",
+        "color": "sex",
+        "title": "Ombro Lateral & Braços 3D (Dia do Pump)",
+        "note": "Dia feito para ombro largo + pump completo nas 3 porções de bíceps e tríceps usando superséries A, B e C.",
+        "groups": [
+          {
+            "name": "Deltoide Lateral (Prioridade V-Shape)",
+            "total": "6 séries",
+            "exercises": [
+              {
+                "name": "Elevação lateral na polia",
+                "scheme": "3×12–15",
+                "target": "Tensão contínua no deltoide lateral desde o início da subida.",
+                "alts": [
+                  "Elevação lateral",
+                  "Elevação lateral na máquina",
+                  "Elevação lateral inclinada no banco"
+                ],
+                "how": "Cabo passando por trás ou na frente do corpo na altura do punho. Suba no plano escapular até a linha do ombro."
+              },
+              {
+                "name": "Elevação lateral",
+                "scheme": "3×15–20",
+                "target": "Estresse metabólico máximo do deltoide lateral (faça parciais no fim).",
+                "advanced": "🔥 Parciais finais",
+                "alts": [
+                  "Elevação lateral na máquina",
+                  "Elevação lateral na polia",
+                  "Remada alta aberta na polia"
+                ],
+                "how": "Execute 15–20 reps limpas; ao chegar perto da falha, complete mais 5–8 repetições parciais no terço inferior sem balançar o tronco."
+              }
+            ]
+          },
+          {
+            "name": "Multiarticulares de Braço (Alternados)",
+            "total": "6 séries",
+            "exercises": [
+              {
+                "name": "Puxada supinada",
+                "scheme": "3×8–12",
+                "target": "Carga pesada para bíceps com suporte da dorsal.",
+                "alts": [
+                  "Rosca direta",
+                  "Rosca direta na polia",
+                  "Barra fixa supinada (Chin-up)"
+                ],
+                "how": "Pegada supinada (palmas voltadas para você) na largura dos ombros. Puxe focando a flexão forte dos cotovelos."
+              },
+              {
+                "name": "Mergulho nas paralelas / Supino declinado",
+                "scheme": "3×8–12",
+                "target": "Massa bruta de tríceps com tronco mais vertical (ou supino pegada fechada).",
+                "alts": [
+                  "Supino reto pegada fechada",
+                  "Mergulho assistido na máquina (Graviton)",
+                  "Tríceps pulley com barra"
+                ],
+                "how": "Tronco ereto e cotovelos próximos ao corpo para concentrar a carga pesada no tríceps."
+              }
+            ]
+          },
+          {
+            "name": "Superséries A, B & C (Bíceps + Tríceps 3D)",
+            "total": "12 séries (2× cada porção)",
+            "exercises": [
+              {
+                "name": "Rosca Scott",
+                "scheme": "2×10–12",
+                "target": "Supersérie A (Cabeça curta do bíceps) + Francês unilateral na polia.",
+                "alts": [
+                  "Rosca concentrada",
+                  "Rosca Scott na máquina",
+                  "Rosca direta com barra W"
+                ],
+                "how": "Faça unilateral ou com barra W no banco Scott sem descansar ao ir para o Tríceps francês."
+              },
+              {
+                "name": "Tríceps francês na polia com corda",
+                "scheme": "2×10–12",
+                "target": "Supersérie A (Cabeça longa do tríceps) após a Rosca Scott.",
+                "alts": [
+                  "Tríceps francês com halteres",
+                  "Tríceps testa",
+                  "Tríceps francês unilateral com halter"
+                ],
+                "how": "Execute logo após a Rosca Scott. Alongue bem atrás da cabeça e descanse 60–75s ao fechar o par."
+              },
+              {
+                "name": "Rosca inclinada",
+                "scheme": "2×10–12",
+                "target": "Supersérie B (Cabeça longa do bíceps) + Tríceps pegada invertida.",
+                "alts": [
+                  "Rosca alternada inclinada",
+                  "Rosca unilateral na polia (Hércules / Baixa)",
+                  "Rosca direta"
+                ],
+                "how": "Braços atrás do tronco no banco inclinado; faça seguida do tríceps unilateral invertido."
+              },
+              {
+                "name": "Tríceps unilateral na polia",
+                "scheme": "2×10–12",
+                "target": "Supersérie B (Cabeça medial) com pegada invertida.",
+                "alts": [
+                  "Tríceps pulley pegada invertida",
+                  "Tríceps pulley com barra",
+                  "Tríceps coice"
+                ],
+                "how": "Pegada invertida unilateral sem intervalo após a Rosca inclinada. Descanse 60–75s após fechar o par."
+              },
+              {
+                "name": "Rosca martelo",
+                "scheme": "2×12",
+                "target": "Supersérie C (Braquial e antebraço) + Tríceps corda.",
+                "alts": [
+                  "Rosca martelo na polia",
+                  "Rosca inversa com barra W",
+                  "Rosca martelo cross-body"
+                ],
+                "how": "Execute 12 reps limpas com pegada neutra e passe direto para o Tríceps corda."
+              },
+              {
+                "name": "Tríceps pulley com corda",
+                "scheme": "2×12",
+                "target": "Supersérie C (Cabeça lateral do tríceps) com drop-set na última.",
+                "advanced": "🔥 Drop-set na última",
+                "alts": [
+                  "Tríceps pulley com barra",
+                  "Tríceps na máquina articulada",
+                  "Tríceps testa"
+                ],
+                "how": "Feche a supersérie abrindo bem a corda embaixo. Na última série, reduza a carga em 25–30% e vá até o pump total."
+              }
+            ]
+          }
+        ]
+      }
+    }
   }
 };

@@ -7,6 +7,7 @@ export interface Exercise {
   scheme: string;
   target: string;
   advanced?: string;
+  anchor?: boolean;
   alts?: string[];
   how: string;
 }
@@ -89,6 +90,8 @@ export interface ExperimentAnswers {
   updatedAt?: string;
 }
 
+export type WeekSlotKey = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
+
 export interface WorkoutProgress {
   version: number;
   checks: Record<string, SetCheckEntry>;
@@ -98,6 +101,8 @@ export interface WorkoutProgress {
   history: Record<string, ExerciseHistoryEntry[]>;
   lastPlan: string | null;
   lastDay: DayKey | null;
+  flexibleDayMode?: boolean;
+  weekdayMap?: Partial<Record<DayKey, WeekSlotKey>>;
 }
 
 export type DietMode = 'deficit' | 'maintenance';

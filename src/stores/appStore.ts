@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
-import type { DayKey, MindMap, WorkoutProgress } from '../types/workout';
+import type { DayKey, MindMap, WeekSlotKey, WorkoutProgress } from '../types/workout';
 import { PLANS } from '../data/plans';
 import { findMindMap } from '../data/mindMaps';
 import {
@@ -26,6 +26,10 @@ export type AppModalType =
   | 'weekly-checkin'
   | null;
 
+function defaultWeekdayMap(): Partial<Record<DayKey, WeekSlotKey>> {
+  return { seg: 'seg', ter: 'ter', qua: 'qua', qui: 'qui', sex: 'sex' };
+}
+
 function defaultProgress(): WorkoutProgress {
   return {
     version: STORAGE_VERSION,
@@ -35,7 +39,9 @@ function defaultProgress(): WorkoutProgress {
     logs: {},
     history: {},
     lastPlan: null,
-    lastDay: null
+    lastDay: null,
+    flexibleDayMode: false,
+    weekdayMap: defaultWeekdayMap()
   };
 }
 
@@ -50,7 +56,9 @@ function normalizeProgress(parsed: unknown): WorkoutProgress | null {
     logs: p.logs || {},
     history: p.history || {},
     lastPlan: p.lastPlan || null,
-    lastDay: (p.lastDay as DayKey | null) || null
+    lastDay: (p.lastDay as DayKey | null) || null,
+    flexibleDayMode: Boolean(p.flexibleDayMode),
+    weekdayMap: { ...defaultWeekdayMap(), ...(p.weekdayMap || {}) }
   };
 }
 
@@ -415,6 +423,37 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
+  function setFlexibleDayMode(val: boolean) {
+    progress.value.flexibleDayMode = val;
+    saveProgress();
+  }
+
+  function setWeekdayMapping(dayKey: DayKey, slot: WeekSlotKey) {
+    if (!progress.value.weekdayMap) progress.value.weekdayMap = defaultWeekdayMap();
+    progress.value.weekdayMap[dayKey] = slot;
+    saveProgress();
+  }
+
+  function applyWeekdayPreset(preset: 'default' | 'weekend' | 'free') {
+    if (preset === 'default') {
+      progress.value.flexibleDayMode = false;
+      progress.value.weekdayMap = defaultWeekdayMap();
+    } else if (preset === 'weekend') {
+      progress.value.flexibleDayMode = true;
+      progress.value.weekdayMap = { seg: 'seg', ter: 'ter', qua: 'qui', qui: 'sab', sex: 'dom' };
+    } else {
+      progress.value.flexibleDayMode = true;
+    }
+    saveProgress();
+    showToast(
+      preset === 'default'
+        ? '📅 Dias padrão Seg–Sex restaurados'
+        : preset === 'weekend'
+          ? '🌴 Folga Qua + Treinos no Sáb/Dom ativados!'
+          : '🔢 Modo Treino 1..5 livre ativado!'
+    );
+  }
+
   const currentPlanObj = computed(() => PLANS[currentPlan.value] || PLANS.rec);
 
   return {
@@ -447,6 +486,9 @@ export const useAppStore = defineStore('app', () => {
     closeModal,
     openMindMap,
     closeMindMap,
-    setSplitPhotoMode
+    setSplitPhotoMode,
+    setFlexibleDayMode,
+    setWeekdayMapping,
+    applyWeekdayPreset
   };
 });

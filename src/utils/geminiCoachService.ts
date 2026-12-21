@@ -5,6 +5,7 @@ import {
   computeOverloadStats,
   computeWeeklySummary,
   exId,
+  isAnchorExercise,
   setsCountFromScheme,
   todayStr
 } from './exerciseHelpers';
@@ -341,6 +342,7 @@ export function buildLiveWorkoutStats(workout: CoachWorkoutSnapshot) {
     scheme: string;
     doneSets: number;
     totalSets: number;
+    isAnchor: boolean;
     advanced?: string;
     todayLogsText: string;
     lastSummary: string;
@@ -391,6 +393,7 @@ export function buildLiveWorkoutStats(workout: CoachWorkoutSnapshot) {
           scheme: ex.scheme,
           doneSets: setsDone,
           totalSets: setsTotal,
+          isAnchor: isAnchorExercise(ex, gi, ei),
           advanced: ex.advanced,
           todayLogsText: logsFilled,
           lastSummary: overload.hasPrevious ? `${overload.lastSummary} (${overload.lastDate})` : '',
@@ -436,6 +439,7 @@ export function buildLiveAppContextPrompt(
           const parts = [
             `${idx + 1}. [gi=${e.gi}, ei=${e.ei}, ativo=${e.activeVariantIdx}] ${e.name} (${e.scheme}, ${e.doneSets}/${e.totalSets} feitas)`
           ];
+          if (e.isAnchor) parts.push(`[📌 ÂNCORA 8sem]`);
           if (e.advanced) parts.push(`[Técnica: ${e.advanced}]`);
           if (e.todayLogsText) parts.push(`Hoje: ${e.todayLogsText}`);
           if (e.lastSummary) parts.push(`Última: ${e.lastSummary}`);

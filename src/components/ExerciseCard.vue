@@ -9,6 +9,7 @@ import {
   exId,
   getExerciseDetails,
   googleGifUrl,
+  isAnchorExercise,
   recommendedRestForExercise,
   setsCountFromScheme,
   todayStr,
@@ -71,6 +72,8 @@ const restRec = computed(() =>
   recommendedRestForExercise(currentName.value, props.ex.scheme, props.ex.advanced)
 );
 
+const isAnchor = computed(() => isAnchorExercise(props.ex, props.gi, props.ei));
+
 const isTimerHere = computed(
   () =>
     restTimer.activeExerciseId === id.value &&
@@ -108,6 +111,15 @@ function onRepsInput(si: number, event: Event) {
       <div>
         <p class="ex-name">
           <template v-if="activeVariant > 0">🔁 </template>{{ currentName }}
+          <button
+            v-if="isAnchor"
+            type="button"
+            class="adv-tag-btn ml-1 !border-amber-400/45 !bg-amber-500/15 !text-amber-300"
+            title="Exercício Âncora (fixo 8 semanas para subir carga)"
+            @click.stop="store.openModal('tech-detail', 'âncora')"
+          >
+            📌 Âncora 8 sem
+          </button>
           <button
             v-if="ex.advanced"
             type="button"

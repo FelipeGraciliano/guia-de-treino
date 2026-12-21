@@ -390,5 +390,31 @@ export const DIVISION_INFO: Record<string, DivisionInfoItem> = {
         "Posteriores + Glúteos + Panturrilhas + Quadríceps (complementar)"
       ]
     }
+  },
+  "vanc": {
+    "division": "Push / Pull / Legs / Chest+Back / Lateral Delts + 3D Arms",
+    "description": "Estratégia V-Shape com ciclo de Âncoras fixas por 8 semanas, séries alternadas em Peito+Costas e dia de Pump focado em ombro lateral + 3 porções de braços. Ideal para 1.850–1.950 kcal com RIR 1–3 e ordem de prioridade pronta para semanas corridas/Natal.",
+    "days": {
+      "seg": [
+        "Push (Ativação + Âncoras)",
+        "Peito (Pré-exaustão + 3 exercícios) + Ombros + Tríceps 3 porções"
+      ],
+      "ter": [
+        "Pull (Prioridade #1 V-Shape)",
+        "Costas (Largura + Espessura) + Posterior + Bíceps 3 porções"
+      ],
+      "qua": [
+        "Legs + Core",
+        "Quadríceps + Posteriores + Glúteo Médio + Panturrilhas + Abdômen"
+      ],
+      "qui": [
+        "Chest + Back (Alternado)",
+        "Peito + Costas em séries alternadas + Posterior + Trapézio"
+      ],
+      "sex": [
+        "Shoulders + Arms 3D (Pump)",
+        "Deltoide Lateral + Multiarticulares + Superséries A, B e C de Braços"
+      ]
+    }
   }
 };

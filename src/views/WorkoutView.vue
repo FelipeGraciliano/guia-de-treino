@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { DayKey, SplitItem } from '../types/workout';
+import type { DayKey, SplitItem, WeekSlotKey } from '../types/workout';
 import { useAppStore } from '../stores/appStore';
 import { CATEGORY_LABELS, PLANS, normSearch, planMatchesFilter } from '../data/plans';
 import { exId, setsCountFromScheme, todayDayKey, todayStr } from '../utils/exerciseHelpers';
@@ -11,8 +11,28 @@ const store = useAppStore();
 const currentCategoryFilter = ref<string>('all');
 const planSearchTerm = ref<string>('');
 const planPickerOpen = ref<boolean>(false);
+const dayOrganizerOpen = ref<boolean>(false);
 const dayNavRef = ref<HTMLElement | null>(null);
 const totalPlansCount = Object.keys(PLANS).length;
+
+const WEEK_SLOT_OPTIONS: Array<{ key: WeekSlotKey; label: string }> = [
+  { key: 'seg', label: 'Seg' },
+  { key: 'ter', label: 'Ter' },
+  { key: 'qua', label: 'Qua' },
+  { key: 'qui', label: 'Qui' },
+  { key: 'sex', label: 'Sex' },
+  { key: 'sab', label: 'Sáb' },
+  { key: 'dom', label: 'Dom' }
+];
+const WEEK_SLOT_LABEL: Record<WeekSlotKey, string> = {
+  seg: 'Seg',
+  ter: 'Ter',
+  qua: 'Qua',
+  qui: 'Qui',
+  sex: 'Sex',
+  sab: 'Sáb',
+  dom: 'Dom'
+};
 
 function pickPlanAndCollapse(pk: string) {
   store.selectPlan(pk);
@@ -73,9 +93,28 @@ const effectiveDayKey = computed<DayKey>(() =>
 );
 const activeDayData = computed(() => activePlanData.value.days[effectiveDayKey.value]);
 
-const todayWeekday = todayDayKey();
-const hasTodayInPlan = computed(() => Boolean(activePlanData.value.days[todayWeekday as DayKey]));
-const isViewingToday = computed(() => effectiveDayKey.value === todayWeekday);
+const todayWeekday = todayDayKey() as WeekSlotKey;
+
+function assignedSlotForDay(dk: DayKey): WeekSlotKey {
+  return store.progress.weekdayMap?.[dk] || dk;
+}
+
+function dayButtonLabel(dk: DayKey, idx: number): string {
+  const baseLabel = activePlanData.value.days[dk]?.label || dk;
+  if (!store.progress.flexibleDayMode) return baseLabel;
+  const slot = assignedSlotForDay(dk);
+  return `T${idx + 1} · ${WEEK_SLOT_LABEL[slot]}`;
+}
+
+const todayMappedDayKey = computed<DayKey | null>(() => {
+  if (store.progress.flexibleDayMode) {
+    return activeDayKeys.value.find((dk) => assignedSlotForDay(dk) === todayWeekday) || null;
+  }
+  return activePlanData.value.days[todayWeekday as DayKey] ? (todayWeekday as DayKey) : null;
+});
+
+const hasTodayInPlan = computed(() => Boolean(todayMappedDayKey.value));
+const isViewingToday = computed(() => effectiveDayKey.value === todayMappedDayKey.value);
 
 const dayProgress = computed(() => {
   const d = activeDayData.value;
@@ -134,10 +173,10 @@ function splitWidthStyle(item: SplitItem) {
 
         <div class="flex flex-wrap items-center gap-2">
           <button
-            v-if="hasTodayInPlan && !isViewingToday"
+            v-if="hasTodayInPlan && !isViewingToday && todayMappedDayKey"
             type="button"
             class="cursor-pointer rounded-xl border border-emerald-500/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/25"
-            @click="handleJumpDay(todayWeekday as DayKey)"
+            @click="handleJumpDay(todayMappedDayKey)"
           >
             ⚡ Treino de Hoje
           </button>
@@ -233,10 +272,83 @@ function splitWidthStyle(item: SplitItem) {
     <!-- Painel de Estratégia -->
     <StrategyPanel :plan-key="store.currentPlan" @jump-day="handleJumpDay" />
 
+    <!-- Organizador Flexível de Dias (Seg–Dom) -->
+    <div class="mx-auto mt-2 max-w-[980px] px-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--card2)] px-3 py-1.5 text-[11px]">
+        <span class="text-[var(--ink-dim)]">
+          {{
+            store.progress.flexibleDayMode
+              ? '🔢 Agenda flexível ativa (inclui Sáb/Dom)'
+              : '📅 Agenda padrão (Seg–Sex)'
+          }}
+        </span>
+        <button
+          type="button"
+          class="cursor-pointer rounded-lg border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--ink-faint)]"
+          @click="dayOrganizerOpen = !dayOrganizerOpen"
+        >
+          {{ dayOrganizerOpen ? 'Fechar Dias ▴' : '🔀 Organizar Dias (Sáb/Dom) ▾' }}
+        </button>
+      </div>
+
+      <div
+        v-if="dayOrganizerOpen"
+        class="mt-2 rounded-xl border border-[var(--line)] bg-[var(--card)] p-3 space-y-2.5 text-xs"
+      >
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg border border-[var(--line)] bg-[var(--card2)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--ink-faint)]"
+            @click="store.applyWeekdayPreset('default')"
+          >
+            📅 Padrão (Seg–Sex)
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25"
+            @click="store.applyWeekdayPreset('weekend')"
+          >
+            🌴 Folga Qua + Sáb/Dom
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1 text-[11px] font-bold text-blue-300 hover:bg-blue-500/25"
+            @click="store.setFlexibleDayMode(!store.progress.flexibleDayMode)"
+          >
+            {{ store.progress.flexibleDayMode ? '✓ Modo T1..T5 Ativo' : 'Ativar Modo T1..T5' }}
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div
+            v-for="(dk, idx) in activeDayKeys"
+            :key="'sched-' + dk"
+            class="rounded-lg border border-[var(--line)] bg-[var(--card2)] p-2"
+          >
+            <div class="truncate text-[10px] font-bold text-[var(--ink-faint)]">
+              Treino {{ idx + 1 }} ({{ activePlanData.days[dk]?.division || activePlanData.days[dk]?.label }})
+            </div>
+            <select
+              :value="assignedSlotForDay(dk)"
+              class="mt-1 w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-1 text-xs font-bold text-[var(--ink)] outline-none"
+              @change="
+                store.setFlexibleDayMode(true);
+                store.setWeekdayMapping(dk, ($event.target as HTMLSelectElement).value as WeekSlotKey);
+              "
+            >
+              <option v-for="opt in WEEK_SLOT_OPTIONS" :key="opt.key" :value="opt.key">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Navegação dos Dias -->
     <nav id="dayNav" ref="dayNavRef" class="days">
       <button
-        v-for="dk in activeDayKeys"
+        v-for="(dk, idx) in activeDayKeys"
         :key="dk"
         type="button"
         class="day-btn"
@@ -248,9 +360,8 @@ function splitWidthStyle(item: SplitItem) {
           class="dot"
           :style="{ background: `var(--${activePlanData.days[dk]?.color || 'seg'})` }"
         ></span>
-        {{ activePlanData.days[dk]?.label
-        }}{{ store.isDayDoneToday(store.currentPlan, dk) ? ' ✓' : '' }}
-        <span v-if="dk === todayWeekday" class="today-tag">hoje</span>
+        {{ dayButtonLabel(dk, idx) }}{{ store.isDayDoneToday(store.currentPlan, dk) ? ' ✓' : '' }}
+        <span v-if="dk === todayMappedDayKey" class="today-tag">hoje</span>
       </button>
     </nav>
 

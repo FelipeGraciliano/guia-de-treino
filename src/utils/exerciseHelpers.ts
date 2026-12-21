@@ -268,6 +268,19 @@ export interface DayWorkoutReport {
   prsToday: Array<{ name: string; weightKg: number; deltaKg: number }>;
 }
 
+export function isAnchorExercise(ex: Exercise, _gi: number, ei: number): boolean {
+  if (typeof ex.anchor === 'boolean') return ex.anchor;
+  const n = (ex.name || '').toLowerCase();
+  if (/(ativação|peck deck|crossover|abdominal|elevação de pernas|prancha|panturrilha|gêmeos|encolhimento|face pull)/i.test(n)) {
+    return false;
+  }
+  if (/^elevação lateral(?!.*inclinada)/i.test(n)) return true;
+  if (ei !== 0) return false;
+  return /(supino (inclinado|reto)|puxada (alta )?aberta|remada (curvada|cavalinho|baixa|na máquina)|desenvolvimento|agachamento|hack|leg press|stiff|terra romeno|mesa flexora)/i.test(
+    n
+  );
+}
+
 export function computeDayWorkoutReport(
   planKey: string,
   dayKey: DayKey,

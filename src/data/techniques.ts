@@ -49,11 +49,25 @@ export const ADVANCED_TECHNIQUES_INFO: Record<string, AdvancedTechInfo> = {
     ],
     why: 'Protege os tendões contra trancos balísticos e aumenta o tempo sob tensão.',
     note: 'Respire continuamente; não prenda a respiração durante a isometria.'
+  },
+  âncora: {
+    badge: 'PROGRESSÃO DE 8 SEMANAS',
+    title: '📌 Exercício Âncora (Base de Carga)',
+    what: 'São os movimentos principais que permanecem FIXOS no seu plano por 8 semanas seguidas para medir evolução real de força e hipertrofia, enquanto acessórios podem girar a cada 4–6 semanas.',
+    steps: [
+      'Mantenha este exercício fixo no mesmo padrão por pelo menos 8 semanas.',
+      'Pare com 1 a 3 repetições na reserva (técnica perfeita) na maioria das séries.',
+      'Registre cargas e repetições aqui no app e busque subir peso a cada 2–3 semanas.',
+      'Se dormir mal ou estiver muito cansado, faça a variação na Máquina ou Smith sem perder o padrão.'
+    ],
+    why: 'Trocar o exercício base toda semana impede adaptação neural e mascara se você está realmente ficando mais forte e musculoso.',
+    note: 'A cada 4–6 semanas (ou se a força cair por 2 treinos seguidos), faça 1 semana de Deload reduzindo ~30% das séries.'
   }
 };
 
 export function getTechInfo(techString: string): AdvancedTechInfo {
   const s = (techString || '').toLowerCase();
+  if (s.includes('âncora') || s.includes('ancora')) return ADVANCED_TECHNIQUES_INFO['âncora'];
   if (s.includes('drop-set') || s.includes('drop set')) return ADVANCED_TECHNIQUES_INFO['drop-set'];
   if (s.includes('rest-pause') || s.includes('rest pause')) return ADVANCED_TECHNIQUES_INFO['rest-pause'];
   if (s.includes('pico')) return ADVANCED_TECHNIQUES_INFO['pico de contração'];
