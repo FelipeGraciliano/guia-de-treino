@@ -21,6 +21,13 @@ const headerMeta = computed(() => {
       sub: 'Músculos primários, secundários e estabilizadores de cada exercício — com execução real e passo a passo'
     };
   }
+  if (route.name === 'coach') {
+    return {
+      eyebrow: 'Personal + Nutricionista IA',
+      title: 'Coach Gemini',
+      sub: 'Converse sobre seus treinos, cargas, substituições e déficit em tempo real'
+    };
+  }
   return {
     eyebrow: 'Programa de treino',
     title: 'Hipertrofia — 5 dias',
@@ -49,10 +56,13 @@ const headerMeta = computed(() => {
         🏋️ Treinos
       </RouterLink>
       <RouterLink to="/dieta" class="app-nav-tab" :class="{ active: route.name === 'dieta' }">
-        🥗 Dieta &amp; Déficit
+        🥗 Dieta
       </RouterLink>
       <RouterLink to="/mapas" class="app-nav-tab" :class="{ active: route.name === 'mapas' }">
-        🧠 Mapas Mentais
+        🧠 Mapas
+      </RouterLink>
+      <RouterLink to="/coach" class="app-nav-tab" :class="{ active: route.name === 'coach' }">
+        ✨ Coach IA
       </RouterLink>
     </nav>
   </header>

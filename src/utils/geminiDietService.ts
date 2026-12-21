@@ -1,8 +1,18 @@
 import type { MealSlot } from '../data/foods';
+import {
+  callGeminiGenerateContent,
+  getStoredGeminiKey,
+  getStoredGeminiModel,
+  setStoredGeminiKey,
+  setStoredGeminiModel
+} from './geminiCoachService';
 
-const GEMINI_KEY_STORAGE = 'diet_gemini_api_key';
-const GEMINI_MODEL_STORAGE = 'diet_gemini_model';
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export {
+  getStoredGeminiKey,
+  setStoredGeminiKey,
+  getStoredGeminiModel,
+  setStoredGeminiModel
+};
 
 export interface GeminiAnalyzedItem {
   name: string;
@@ -20,40 +30,6 @@ export interface GeminiMealResponse {
   coachTip: string;
 }
 
-export function getStoredGeminiKey(): string {
-  try {
-    return localStorage.getItem(GEMINI_KEY_STORAGE) || '';
-  } catch {
-    return '';
-  }
-}
-
-export function setStoredGeminiKey(key: string) {
-  try {
-    const clean = key.trim();
-    if (clean) localStorage.setItem(GEMINI_KEY_STORAGE, clean);
-    else localStorage.removeItem(GEMINI_KEY_STORAGE);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function getStoredGeminiModel(): string {
-  try {
-    return localStorage.getItem(GEMINI_MODEL_STORAGE) || DEFAULT_GEMINI_MODEL;
-  } catch {
-    return DEFAULT_GEMINI_MODEL;
-  }
-}
-
-export function setStoredGeminiModel(model: string) {
-  try {
-    localStorage.setItem(GEMINI_MODEL_STORAGE, model.trim() || DEFAULT_GEMINI_MODEL);
-  } catch {
-    /* ignore */
-  }
-}
-
 export async function analyzeMealWithGemini(params: {
   apiKey: string;
   model?: string;
@@ -69,9 +45,6 @@ export async function analyzeMealWithGemini(params: {
     weekBalance: number;
   };
 }): Promise<GeminiMealResponse> {
-  const model = params.model || getStoredGeminiModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(params.apiKey.trim())}`;
-
   const systemPrompt = `Você é um nutricionista esportivo prático em português brasileiro.
 Contexto do usuário hoje:
 - GCD (manutenção): ${params.context.tdee} kcal
@@ -104,33 +77,13 @@ Se o usuário apenas fez uma pergunta de dieta sem citar alimentos para lançar,
     });
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json'
-      }
-    })
+  const rawText = await callGeminiGenerateContent({
+    apiKey: params.apiKey,
+    model: params.model,
+    contents: [{ role: 'user', parts }],
+    responseMimeType: 'application/json',
+    temperature: 0.2
   });
-
-  if (!res.ok) {
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
-      throw new Error('Chave do Gemini inválida ou sem permissão. Confira sua API Key.');
-    }
-    if (res.status === 429) {
-      throw new Error('Limite gratuito da API atingido temporariamente. Aguarde alguns segundos.');
-    }
-    throw new Error(`Erro na API Gemini (${res.status}).`);
-  }
-
-  const data = await res.json();
-  const rawText: string | undefined = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error('A IA não retornou resposta legível. Tente reformular.');
-  }
 
   const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
   const parsed = JSON.parse(cleaned) as Partial<GeminiMealResponse>;

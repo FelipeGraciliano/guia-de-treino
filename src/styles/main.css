@@ -1136,9 +1136,9 @@ html.light-mode .mm-label.mm-lbl-secondary{fill:#d97706}
   .mm-modal{max-height:96vh;border-radius:20px 20px 0 0}
   .mm-legend{margin-left:0}
   .app-header-nav{max-width:100%}
-  .app-nav-tab{font-size:12px;padding-left:4px;padding-right:4px}
+  .app-nav-tab{font-size:12px;padding:9px 8px}
 }
-/* nav com 3 abas (Treinos/Dieta/Mapas Mentais) */
-.app-header-nav{max-width:560px}
+/* nav com 4 abas (Treinos/Dieta/Mapas/Coach IA) */
+.app-header-nav{max-width:680px;flex-wrap:wrap}
 .app-nav-tab{white-space:nowrap}
 
