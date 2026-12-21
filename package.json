@@ -8,7 +8,8 @@
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc -b --noEmit",
-    "deploy": "npm run build && node scripts/deploy-gh-pages.mjs"
+    "deploy": "npm run build && node scripts/deploy-gh-pages.mjs",
+    "subir": "npm run build && node scripts/deploy-gh-pages.mjs --with-main"
   },
   "dependencies": {
     "pinia": "^3.0.1",

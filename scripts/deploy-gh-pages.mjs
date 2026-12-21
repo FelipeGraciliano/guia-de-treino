@@ -6,10 +6,27 @@ import { join, resolve } from 'node:path';
 const rootDir = process.cwd();
 const distDir = resolve(rootDir, 'dist');
 const gitDir = resolve(rootDir, '.git');
+const withMain = process.argv.includes('--with-main');
 
 if (!existsSync(distDir)) {
   console.error('Pasta dist/ não encontrada. Rode "npm run build" primeiro.');
   process.exit(1);
+}
+
+if (withMain) {
+  const dirty = execFileSync('git', ['status', '--porcelain'], {
+    cwd: rootDir,
+    encoding: 'utf8',
+  }).trim();
+  if (dirty) {
+    console.error('Existem alterações não commitadas na main. Faça o commit antes de rodar "npm run subir".');
+    process.exit(1);
+  }
+  console.log('Enviando branch main para origin/main...');
+  execFileSync('git', ['push', 'origin', 'main'], {
+    cwd: rootDir,
+    stdio: 'inherit',
+  });
 }
 
 const tempDir = mkdtempSync(join(tmpdir(), 'gh-pages-index-'));
