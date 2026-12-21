@@ -1,10 +1,25 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useDietStore } from '../stores/dietStore';
+import { useAppStore } from '../stores/appStore';
 import DietTrackerPanel from '../components/diet/DietTrackerPanel.vue';
 
 const diet = useDietStore();
+const appStore = useAppStore();
 const activeTab = ref<'diary' | 'goals'>('diary');
+const dietBackupInputRef = ref<HTMLInputElement | null>(null);
+
+async function onBackupFileSelected(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!confirm('Importar este backup vai restaurar seus treinos, dieta e combos salvos neste aparelho. Continuar?')) {
+    input.value = '';
+    return;
+  }
+  await appStore.importProgressFile(file);
+  input.value = '';
+}
 </script>
 
 <template>
@@ -245,6 +260,36 @@ const activeTab = ref<'diary' | 'goals'>('diary');
           3. <b>Foco nas Proteínas:</b> Mesmo em dias atípicos, busque bater os
           <b>~{{ diet.protGrams }}g de proteína</b> para não perder músculo.
         </p>
+      </div>
+
+      <div class="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--card2)] p-3.5">
+        <div class="text-xs font-extrabold text-[var(--ink)]">🛡️ Backup Completo (Treino + Dieta + Combos)</div>
+        <p class="mt-1 text-[11px] text-[var(--ink-dim)]">
+          Salve um arquivo JSON com seu histórico de cargas, registros da dieta, alimentos personalizados e combos para não perder nada ao trocar de celular ou limpar o navegador.
+        </p>
+        <div class="mt-2.5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="cursor-pointer rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--ink-faint)]"
+            @click="appStore.exportProgress()"
+          >
+            📤 Exportar Backup Completo
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--ink-faint)]"
+            @click="dietBackupInputRef?.click()"
+          >
+            📥 Restaurar Backup (.json)
+          </button>
+          <input
+            ref="dietBackupInputRef"
+            type="file"
+            accept=".json,application/json"
+            class="hidden"
+            @change="onBackupFileSelected"
+          />
+        </div>
       </div>
     </div>
   </main>

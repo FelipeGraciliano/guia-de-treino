@@ -1,11 +1,18 @@
 import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import type { DietState } from '../types/workout';
-import { FOOD_DATABASE, type FoodItem, type FoodLogEntry, type MealSlot } from '../data/foods';
+import {
+  FOOD_DATABASE,
+  type DietCombo,
+  type FoodItem,
+  type FoodLogEntry,
+  type MealSlot
+} from '../data/foods';
 
 const DIET_STORAGE_KEY = 'diet_state_felipe';
 const DIET_LOGS_KEY = 'diet_logs_felipe';
 const DIET_CUSTOM_FOODS_KEY = 'diet_custom_foods_felipe';
+const DIET_COMBOS_KEY = 'diet_combos_felipe';
 
 export function formatIsoDate(d: Date): string {
   const y = d.getFullYear();
@@ -68,10 +75,24 @@ function loadCustomFoods(): FoodItem[] {
   return [];
 }
 
+function loadSavedCombos(): DietCombo[] {
+  try {
+    const raw = localStorage.getItem(DIET_COMBOS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
 export const useDietStore = defineStore('diet', () => {
   const state = ref<DietState>(loadSavedDiet());
   const logs = ref<FoodLogEntry[]>(loadSavedLogs());
   const customFoods = ref<FoodItem[]>(loadCustomFoods());
+  const combos = ref<DietCombo[]>(loadSavedCombos());
   const selectedDate = ref<string>(formatIsoDate(new Date()));
 
   watch(
@@ -103,6 +124,18 @@ export const useDietStore = defineStore('diet', () => {
     (val) => {
       try {
         localStorage.setItem(DIET_CUSTOM_FOODS_KEY, JSON.stringify(val));
+      } catch {
+        /* ignore */
+      }
+    },
+    { deep: true }
+  );
+
+  watch(
+    combos,
+    (val) => {
+      try {
+        localStorage.setItem(DIET_COMBOS_KEY, JSON.stringify(val));
       } catch {
         /* ignore */
       }
@@ -263,6 +296,96 @@ export const useDietStore = defineStore('diet', () => {
     customFoods.value = customFoods.value.filter((f) => f.id !== foodId);
   }
 
+  function saveMealAsCombo(meal: MealSlot, title: string): boolean {
+    const items = entriesByMeal(meal);
+    if (!items.length) return false;
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return false;
+
+    const totalKcal = Math.round(items.reduce((s, e) => s + e.kcal, 0));
+    const totalProtein = Math.round(items.reduce((s, e) => s + e.protein, 0) * 10) / 10;
+    const totalCarbs = Math.round(items.reduce((s, e) => s + e.carbs, 0) * 10) / 10;
+    const totalFat = Math.round(items.reduce((s, e) => s + e.fat, 0) * 10) / 10;
+
+    combos.value.unshift({
+      id: `combo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanTitle,
+      defaultMeal: meal,
+      totalKcal,
+      totalProtein,
+      totalCarbs,
+      totalFat,
+      items: items.map((e) => ({
+        foodId: e.foodId,
+        name: e.name,
+        amount: e.amount,
+        unit: e.unit,
+        kcal: e.kcal,
+        protein: e.protein,
+        carbs: e.carbs,
+        fat: e.fat
+      }))
+    });
+    return true;
+  }
+
+  function applyComboToMeal(comboId: string, meal?: MealSlot, date = selectedDate.value): number {
+    const combo = combos.value.find((c) => c.id === comboId);
+    if (!combo || !combo.items.length) return 0;
+    const targetMeal = meal || combo.defaultMeal;
+    const entries: FoodLogEntry[] = combo.items.map((item, idx) => ({
+      id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      date,
+      meal: targetMeal,
+      foodId: item.foodId,
+      name: item.name,
+      amount: item.amount,
+      unit: item.unit,
+      kcal: item.kcal,
+      protein: item.protein,
+      carbs: item.carbs,
+      fat: item.fat
+    }));
+    logs.value.push(...entries);
+    return entries.length;
+  }
+
+  function removeCombo(comboId: string) {
+    combos.value = combos.value.filter((c) => c.id !== comboId);
+  }
+
+  function exportDietPayload() {
+    return {
+      state: state.value,
+      logs: logs.value,
+      customFoods: customFoods.value,
+      combos: combos.value
+    };
+  }
+
+  function importDietPayload(raw: unknown): boolean {
+    if (!raw || typeof raw !== 'object') return false;
+    const payload = raw as {
+      state?: Partial<DietState>;
+      logs?: unknown;
+      customFoods?: unknown;
+      combos?: unknown;
+    };
+    if (payload.state && typeof payload.state === 'object') {
+      state.value = { ...state.value, ...payload.state };
+    }
+    if (Array.isArray(payload.logs)) {
+      logs.value = payload.logs as FoodLogEntry[];
+    }
+    if (Array.isArray(payload.customFoods)) {
+      customFoods.value = payload.customFoods as FoodItem[];
+    }
+    if (Array.isArray(payload.combos)) {
+      combos.value = payload.combos as DietCombo[];
+    }
+    return true;
+  }
+
   const weeklyOverview = computed(() => {
     const today = formatIsoDate(new Date());
     const anchor = selectedDate.value > today ? selectedDate.value : today;
@@ -336,6 +459,7 @@ export const useDietStore = defineStore('diet', () => {
     state,
     logs,
     customFoods,
+    combos,
     selectedDate,
     w,
     targetW,
@@ -372,6 +496,11 @@ export const useDietStore = defineStore('diet', () => {
     removeEntry,
     clearSelectedDay,
     copyPreviousDay,
-    removeCustomFood
+    removeCustomFood,
+    saveMealAsCombo,
+    applyComboToMeal,
+    removeCombo,
+    exportDietPayload,
+    importDietPayload
   };
 });

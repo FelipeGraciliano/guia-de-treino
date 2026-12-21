@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { formatIsoDate, shiftIsoDate, useDietStore } from '../../stores/dietStore';
 import { useAppStore } from '../../stores/appStore';
 import { MEAL_LABELS, type FoodCategory, type FoodItem, type MealSlot } from '../../data/foods';
+import DietAiAssistantPanel from './DietAiAssistantPanel.vue';
 
 const diet = useDietStore();
 const appStore = useAppStore();
@@ -22,8 +23,35 @@ const selectedDateLabel = computed(() => {
 });
 
 // ---- Modo de adição de alimento ----
-const addMode = ref<'search' | 'custom'>('search');
+const addMode = ref<'search' | 'combos' | 'custom'>('search');
 const selectedMeal = ref<MealSlot>('almoco');
+
+// ---- Combos salvos ----
+const savingMealSlot = ref<MealSlot | null>(null);
+const comboTitleDraft = ref('');
+
+function openSaveCombo(ms: MealSlot) {
+  savingMealSlot.value = ms;
+  comboTitleDraft.value = MEAL_LABELS[ms].replace(/^[^\p{L}\p{N}]+/u, '').trim() + ' Padrão';
+}
+
+function confirmSaveCombo() {
+  if (!savingMealSlot.value) return;
+  const ok = diet.saveMealAsCombo(savingMealSlot.value, comboTitleDraft.value);
+  if (!ok) {
+    appStore.showToast('Digite um nome para salvar o combo');
+    return;
+  }
+  appStore.showToast(`⭐ Combo "${comboTitleDraft.value.trim()}" salvo!`);
+  savingMealSlot.value = null;
+  comboTitleDraft.value = '';
+}
+
+function handleApplyCombo(comboId: string, comboName: string) {
+  const count = diet.applyComboToMeal(comboId, selectedMeal.value);
+  if (!count) return;
+  appStore.showToast(`⚡ ${comboName} lançado em ${MEAL_LABELS[selectedMeal.value]}`);
+}
 const foodSearch = ref('');
 const catFilter = ref<'all' | FoodCategory>('all');
 const pickedFood = ref<FoodItem | null>(null);
@@ -334,6 +362,8 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
     </div>
 
     <!-- Calculadora Rápida: O que você comeu? -->
+    <DietAiAssistantPanel />
+
     <div class="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-sm font-bold text-[var(--ink)]">➕ Lançar Alimento do Dia</h3>
@@ -349,6 +379,18 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
             @click="addMode = 'search'"
           >
             🥗 Buscar da Lista
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold"
+            :class="
+              addMode === 'combos'
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                : 'border-[var(--line)] bg-[var(--card2)] text-[var(--ink-dim)]'
+            "
+            @click="addMode = 'combos'"
+          >
+            ⚡ Combos{{ diet.combos.length ? ` (${diet.combos.length})` : '' }}
           </button>
           <button
             type="button"
@@ -477,6 +519,51 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
         </div>
       </div>
 
+      <!-- MODO COMBOS SALVOS -->
+      <div v-else-if="addMode === 'combos'" class="mt-3 space-y-2.5">
+        <div
+          v-if="!diet.combos.length"
+          class="rounded-xl border border-dashed border-[var(--line)] bg-[var(--card2)] p-4 text-center text-xs text-[var(--ink-dim)]"
+        >
+          Você ainda não salvou nenhum combo pronto. Adicione os alimentos de uma refeição abaixo (ex.: seu café da manhã) e toque em <b>⭐ Salvar combo</b> no cartão da refeição!
+        </div>
+
+        <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div
+            v-for="cb in diet.combos"
+            :key="cb.id"
+            class="flex flex-col justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--card2)] p-3"
+          >
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-xs font-extrabold text-[var(--ink)]">⚡ {{ cb.name }}</div>
+                <button
+                  type="button"
+                  class="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] text-[var(--ink-faint)] hover:bg-red-500/15 hover:text-red-400"
+                  title="Excluir combo"
+                  @click="diet.removeCombo(cb.id)"
+                >
+                  ✕
+                </button>
+              </div>
+              <div class="mt-1 text-[11px] font-semibold text-emerald-400">
+                {{ cb.totalKcal }} kcal · P {{ cb.totalProtein }}g · C {{ cb.totalCarbs }}g · G {{ cb.totalFat }}g
+              </div>
+              <div class="mt-1 line-clamp-2 text-[10.5px] text-[var(--ink-faint)]">
+                {{ cb.items.map((it) => `${it.name} (${it.amount}${it.unit})`).join(', ') }}
+              </div>
+            </div>
+            <button
+              type="button"
+              class="w-full cursor-pointer rounded-xl bg-amber-400/90 px-3 py-1.5 text-xs font-extrabold text-amber-950 transition hover:bg-amber-300"
+              @click="handleApplyCombo(cb.id, cb.name)"
+            >
+              + Lançar em {{ MEAL_LABELS[selectedMeal] }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- MODO PERSONALIZADO / RÓTULO -->
       <div v-else class="mt-3 space-y-2.5">
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -553,9 +640,47 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
         :key="'meal-' + ms"
         class="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3.5"
       >
-        <div class="flex items-center justify-between border-b border-[var(--line)] pb-2">
+        <div class="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <span class="text-xs font-bold text-[var(--ink)]">{{ MEAL_LABELS[ms] }}</span>
-          <span class="text-xs font-extrabold text-[var(--ink-dim)]">{{ diet.mealKcal(ms) }} kcal</span>
+          <div class="flex items-center gap-2">
+            <button
+              v-if="diet.entriesByMeal(ms).length"
+              type="button"
+              class="cursor-pointer rounded-lg border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-bold text-amber-300 hover:bg-amber-500/20"
+              title="Salvar esta refeição como combo reutilizável"
+              @click="openSaveCombo(ms)"
+            >
+              ⭐ Salvar combo
+            </button>
+            <span class="text-xs font-extrabold text-[var(--ink-dim)]">{{ diet.mealKcal(ms) }} kcal</span>
+          </div>
+        </div>
+
+        <div
+          v-if="savingMealSlot === ms"
+          class="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-2"
+        >
+          <input
+            v-model="comboTitleDraft"
+            type="text"
+            placeholder="Nome do combo (ex.: Café Padrão)"
+            class="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1 text-xs text-[var(--ink)] outline-none"
+            @keyup.enter="confirmSaveCombo"
+          />
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-amber-950"
+            @click="confirmSaveCombo"
+          >
+            Salvar
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg px-2 py-1 text-[11px] text-[var(--ink-dim)]"
+            @click="savingMealSlot = null"
+          >
+            ✕
+          </button>
         </div>
 
         <div v-if="!diet.entriesByMeal(ms).length" class="py-3 text-center text-[11.5px] text-[var(--ink-faint)]">

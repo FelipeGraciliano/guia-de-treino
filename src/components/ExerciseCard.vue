@@ -2,11 +2,14 @@
 import { computed, ref } from 'vue';
 import type { DayKey, Exercise } from '../types/workout';
 import { useAppStore } from '../stores/appStore';
+import { useRestTimerStore } from '../stores/restTimerStore';
 import { findMindMap } from '../data/mindMaps';
 import {
+  computeOverloadStats,
   exId,
   getExerciseDetails,
   googleGifUrl,
+  recommendedRestForExercise,
   setsCountFromScheme,
   todayStr,
   youtubeUrl
@@ -21,6 +24,7 @@ const props = defineProps<{
 }>();
 
 const store = useAppStore();
+const restTimer = useRestTimerStore();
 const swapOpen = ref(false);
 const historyOpen = ref(false);
 
@@ -48,6 +52,44 @@ const checkedSets = computed<boolean[]>(() => {
 
 const isDone = computed(() => checkedSets.value.filter(Boolean).length === setsCount.value);
 const historyList = computed(() => (store.progress.history[id.value] || []).slice(0, 5));
+
+const todayLogs = computed(() =>
+  Array.from({ length: setsCount.value }, (_, si) =>
+    store.getLog(props.planKey, props.dayKey, props.gi, props.ei, si)
+  )
+);
+
+const overload = computed(() =>
+  computeOverloadStats(
+    store.progress.history[id.value] || [],
+    currentName.value,
+    todayLogs.value
+  )
+);
+
+const restRec = computed(() =>
+  recommendedRestForExercise(currentName.value, props.ex.scheme, props.ex.advanced)
+);
+
+const isTimerHere = computed(
+  () =>
+    restTimer.activeExerciseId === id.value &&
+    (restTimer.isRunning || restTimer.remainingSeconds > 0 || restTimer.isFinished)
+);
+
+function handleToggleSet(si: number) {
+  const checked = store.toggleSet(
+    props.planKey,
+    props.dayKey,
+    props.gi,
+    props.ei,
+    si,
+    setsCount.value
+  );
+  if (checked) {
+    restTimer.onSetChecked(currentName.value, restRec.value.seconds, id.value);
+  }
+}
 
 function onWeightInput(si: number, event: Event) {
   const val = (event.target as HTMLInputElement).value.trim();
@@ -110,7 +152,46 @@ function onRepsInput(si: number, event: Event) {
       >
         🧠 Mapa mental
       </button>
+      <button
+        type="button"
+        class="howto-link"
+        title="Iniciar cronômetro de descanso recomendado"
+        @click.prevent="restTimer.start(restRec.seconds, currentName, id)"
+      >
+        ⏱️ {{ restRec.seconds }}s
+      </button>
     </span>
+
+    <div
+      v-if="overload.hasPrevious || overload.isPR"
+      class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--card2)] px-2.5 py-1.5 text-[11px]"
+    >
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span
+          v-if="overload.isPR"
+          class="rounded-md bg-amber-400/20 px-2 py-0.5 font-extrabold text-amber-300"
+        >
+          🏆 Novo PR! (+{{ overload.prDeltaKg }}kg)
+        </span>
+        <span v-if="overload.hasPrevious" class="text-[var(--ink-dim)]">
+          📌 Última ({{ overload.lastDate }}): <b class="text-[var(--ink)]">{{ overload.lastSummary }}</b>
+        </span>
+        <span
+          v-if="overload.bestPrevWeight > 0 && !overload.isPR"
+          class="text-[var(--ink-faint)]"
+        >
+          · Recorde: {{ overload.bestPrevWeight }}kg
+        </span>
+      </div>
+      <button
+        v-if="overload.hasPrevious"
+        type="button"
+        class="cursor-pointer rounded-lg border border-blue-500/35 bg-blue-500/15 px-2 py-0.5 text-[10.5px] font-bold text-blue-300 hover:bg-blue-500/25"
+        @click="store.applyPreviousSets(planKey, dayKey, gi, ei, currentName, setsCount)"
+      >
+        ↺ Repetir cargas
+      </button>
+    </div>
 
     <div class="sets-row">
       <div
@@ -118,9 +199,114 @@ function onRepsInput(si: number, event: Event) {
         :key="si"
         class="set-dot"
         :class="{ checked: checkedSets[si - 1] }"
-        @click="store.toggleSet(planKey, dayKey, gi, ei, si - 1, setsCount)"
+        @click="handleToggleSet(si - 1)"
       >
         {{ si }}
+      </div>
+    </div>
+
+    <!-- Cronômetro / Recomendação de descanso entre séries -->
+    <div
+      class="mt-2.5 rounded-xl border px-3 py-2 transition-all"
+      :class="
+        isTimerHere
+          ? restTimer.isFinished
+            ? 'border-emerald-400/70 bg-emerald-500/15'
+            : 'border-blue-500/50 bg-blue-500/10'
+          : 'border-[var(--line)] bg-[var(--card2)]'
+      "
+    >
+      <template v-if="isTimerHere">
+        <div class="mb-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/25">
+          <div
+            class="h-full rounded-full transition-all duration-200"
+            :style="{
+              width: (restTimer.isFinished ? 100 : restTimer.progressPct) + '%',
+              background: restTimer.isFinished ? '#34d399' : restTimer.isRunning ? '#3b82f6' : '#eab308'
+            }"
+          ></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-['Bebas_Neue'] text-2xl leading-none tracking-wider text-[var(--ink)]">
+              {{ restTimer.formattedTime }}
+            </span>
+            <span
+              v-if="restTimer.isFinished"
+              class="animate-pulse rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-extrabold text-emerald-950"
+            >
+              🔔 HORA DA PRÓXIMA SÉRIE!
+            </span>
+            <span v-else class="text-[11px] font-semibold text-blue-300">
+              {{ restTimer.isRunning ? 'Descansando entre séries…' : 'Pausado' }}
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              class="cursor-pointer rounded-md border border-[var(--line)] bg-[var(--card)] px-2 py-1 text-[10.5px] font-bold text-[var(--ink)]"
+              @click="restTimer.addTime(-15)"
+            >
+              -15s
+            </button>
+            <button
+              type="button"
+              class="cursor-pointer rounded-md border border-[var(--line)] bg-[var(--card)] px-2 py-1 text-[10.5px] font-bold text-[var(--ink)]"
+              @click="restTimer.addTime(15)"
+            >
+              +15s
+            </button>
+            <button
+              v-if="restTimer.isRunning"
+              type="button"
+              class="cursor-pointer rounded-md bg-amber-400 px-2 py-1 text-[10.5px] font-extrabold text-amber-950"
+              @click="restTimer.pause()"
+            >
+              ⏸
+            </button>
+            <button
+              v-else-if="restTimer.remainingSeconds > 0"
+              type="button"
+              class="cursor-pointer rounded-md bg-blue-500 px-2 py-1 text-[10.5px] font-extrabold text-white"
+              @click="restTimer.resume()"
+            >
+              ▶
+            </button>
+            <button
+              v-else
+              type="button"
+              class="cursor-pointer rounded-md bg-emerald-500 px-2 py-1 text-[10.5px] font-extrabold text-emerald-950"
+              @click="restTimer.start(restRec.seconds, currentName, id)"
+            >
+              ↻ {{ restRec.seconds }}s
+            </button>
+            <button
+              type="button"
+              class="cursor-pointer rounded-md px-1.5 py-1 text-[10.5px] font-bold text-[var(--ink-dim)] hover:text-[var(--ink)]"
+              title="Zerar cronômetro"
+              @click="restTimer.closePanel()"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <div v-else class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-[var(--ink)]">
+            ⏱️ Descanso ideal entre séries: <span class="text-emerald-400">{{ restRec.label }}</span>
+          </div>
+          <div class="text-[10px] text-[var(--ink-faint)]">{{ restRec.reason }}</div>
+        </div>
+        <button
+          type="button"
+          class="shrink-0 cursor-pointer rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-300 hover:bg-emerald-500/25"
+          @click="restTimer.start(restRec.seconds, currentName, id)"
+        >
+          ▶ Iniciar {{ restRec.seconds }}s
+        </button>
       </div>
     </div>
 

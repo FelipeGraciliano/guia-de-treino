@@ -1,4 +1,10 @@
-import type { DayKey, Exercise, ExerciseKnowledgeItem } from '../types/workout';
+import type {
+  DayKey,
+  Exercise,
+  ExerciseHistoryEntry,
+  ExerciseKnowledgeItem,
+  SetLogEntry
+} from '../types/workout';
 import { EXERCISE_KNOWLEDGE } from '../data/exerciseKnowledge';
 import { PLANS } from '../data/plans';
 
@@ -101,4 +107,151 @@ export function computeWeeklySummary(planKey: string): Record<string, number> {
     });
   });
   return totals;
+}
+
+export interface OverloadStats {
+  hasPrevious: boolean;
+  lastSummary: string;
+  lastDate: string;
+  lastSets: Array<{ set: number; weight: string; reps: string }>;
+  bestPrevWeight: number;
+  todayMaxWeight: number;
+  isPR: boolean;
+  prDeltaKg: number;
+}
+
+export function parseWeightKg(raw: string): number {
+  if (!raw) return NaN;
+  const normalized = raw.replace(',', '.').replace(/[^0-9.]/g, '');
+  if (!normalized) return NaN;
+  const val = parseFloat(normalized);
+  return Number.isFinite(val) && val > 0 ? val : NaN;
+}
+
+export function findPreviousExerciseSession(
+  historyEntries: ExerciseHistoryEntry[],
+  variantName: string
+): ExerciseHistoryEntry | null {
+  const today = todayStr();
+  const past = (historyEntries || []).filter((h) => h && h.date !== today && h.sets?.length);
+  if (!past.length) return null;
+  return past.find((h) => h.exercise === variantName) || past[0];
+}
+
+export function computeOverloadStats(
+  historyEntries: ExerciseHistoryEntry[],
+  variantName: string,
+  todayLogs: SetLogEntry[]
+): OverloadStats {
+  const today = todayStr();
+  const pastAll = (historyEntries || []).filter((h) => h && h.date !== today && h.sets?.length);
+  const sameVariant = pastAll.filter((h) => h.exercise === variantName);
+  const scopedPast = sameVariant.length ? sameVariant : pastAll;
+
+  const lastEntry = scopedPast[0] || null;
+  let lastSummary = '';
+  const lastSets: Array<{ set: number; weight: string; reps: string }> = [];
+
+  if (lastEntry) {
+    lastEntry.sets.forEach((s) => {
+      lastSets.push({ set: s.set, weight: s.weight || '', reps: s.reps || '' });
+    });
+    const bestSet =
+      [...lastEntry.sets].sort((a, b) => (parseWeightKg(b.weight) || 0) - (parseWeightKg(a.weight) || 0))[0] ||
+      lastEntry.sets[0];
+    if (bestSet) {
+      const wTxt = bestSet.weight ? `${bestSet.weight}kg` : '—';
+      const rTxt = bestSet.reps ? `${bestSet.reps} reps` : '—';
+      lastSummary = `${wTxt} × ${rTxt}`;
+    }
+  }
+
+  let bestPrevWeight = 0;
+  scopedPast.forEach((h) => {
+    h.sets.forEach((s) => {
+      const w = parseWeightKg(s.weight);
+      if (!Number.isNaN(w) && w > bestPrevWeight) bestPrevWeight = w;
+    });
+  });
+
+  let todayMaxWeight = 0;
+  todayLogs.forEach((l) => {
+    const w = parseWeightKg(l.weight);
+    if (!Number.isNaN(w) && w > todayMaxWeight) todayMaxWeight = w;
+  });
+
+  const isPR = bestPrevWeight > 0 && todayMaxWeight > bestPrevWeight;
+  const prDeltaKg = isPR ? Math.round((todayMaxWeight - bestPrevWeight) * 10) / 10 : 0;
+
+  return {
+    hasPrevious: Boolean(lastEntry && lastSummary),
+    lastSummary,
+    lastDate: lastEntry?.date || '',
+    lastSets,
+    bestPrevWeight,
+    todayMaxWeight,
+    isPR,
+    prDeltaKg
+  };
+}
+
+export interface RestRecommendation {
+  seconds: number;
+  label: string;
+  reason: string;
+}
+
+function formatRestBadge(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (m === 0) return `${s}s`;
+  return s === 0 ? `${m}min (${seconds}s)` : `${m}m${s}s (${seconds}s)`;
+}
+
+export function recommendedRestForExercise(
+  name: string,
+  scheme: string,
+  advanced?: string
+): RestRecommendation {
+  const lowReps = /\b([1-7]|8)\s*[–-]\s*(8|10)\b/.test(scheme);
+  const highReps = /\b(15|18|20|25|30)\b/.test(scheme);
+
+  let seconds = 90;
+  let reason = 'Hipertrofia controlada · equilíbrio entre carga e pump';
+
+  if (/(agachamento(?!.*búlgaro)|leg press|stiff|terra|rack pull|hack)/i.test(name)) {
+    seconds = 150;
+    reason = 'Composto pesado · recupera ATP e sistema nervoso';
+  } else if (
+    /(abdominal|elevação de pernas|prancha|panturrilha|gêmeos|ante[- ]?braço|punho|encolhimento|crucifixo inverso|face pull|elevação lateral|elevação frontal|rosca concentrada|rosca scott|rosca martelo|tríceps corda|tríceps polia)/i.test(
+      name
+    ) ||
+    highReps
+  ) {
+    seconds = 60;
+    reason = 'Isolador / core · mantém pump e densidade do treino';
+  } else if (
+    /(supino|desenvolvimento|puxada|pulldown|remada(?!.*alta)|barra fixa|mergulho|paralela|búlgaro|passada|afundo|hip thrust|elevação pélvica)/i.test(
+      name
+    )
+  ) {
+    seconds = lowReps ? 150 : 120;
+    reason = 'Multiarticular · preserva força e progressão de carga';
+  } else if (lowReps) {
+    seconds = 120;
+    reason = 'Faixa de força (reps baixas) · exige recuperação maior';
+  }
+
+  if (advanced && /drop/i.test(advanced) && seconds < 90) {
+    seconds = 90;
+    reason = 'Inclui Drop-set · recupere o fôlego entre séries';
+  } else if (advanced && /rest[-\s]?pause/i.test(advanced)) {
+    reason += ' · use 15s nas minisséries finais do Rest-Pause';
+  }
+
+  return {
+    seconds,
+    label: formatRestBadge(seconds),
+    reason
+  };
 }

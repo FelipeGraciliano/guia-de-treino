@@ -10,7 +10,14 @@ import ExerciseCard from '../components/ExerciseCard.vue';
 const store = useAppStore();
 const currentCategoryFilter = ref<string>('all');
 const planSearchTerm = ref<string>('');
+const planPickerOpen = ref<boolean>(false);
 const dayNavRef = ref<HTMLElement | null>(null);
+const totalPlansCount = Object.keys(PLANS).length;
+
+function pickPlanAndCollapse(pk: string) {
+  store.selectPlan(pk);
+  planPickerOpen.value = false;
+}
 
 const availableCategories = computed(() => {
   const present = new Set<string>(['all']);
@@ -67,6 +74,8 @@ const effectiveDayKey = computed<DayKey>(() =>
 const activeDayData = computed(() => activePlanData.value.days[effectiveDayKey.value]);
 
 const todayWeekday = todayDayKey();
+const hasTodayInPlan = computed(() => Boolean(activePlanData.value.days[todayWeekday as DayKey]));
+const isViewingToday = computed(() => effectiveDayKey.value === todayWeekday);
 
 const dayProgress = computed(() => {
   const d = activeDayData.value;
@@ -106,49 +115,88 @@ function splitWidthStyle(item: SplitItem) {
 
 <template>
   <div>
-    <div class="cat-filter">
-      <button
-        v-for="catKey in availableCategories"
-        :key="catKey"
-        type="button"
-        class="cat-btn"
-        :class="{ active: catKey === currentCategoryFilter }"
-        @click="setCategory(catKey)"
-      >
-        {{ CATEGORY_LABELS[catKey] }}
-      </button>
+    <!-- Barra Compacta do Plano Atual (Modo Academia Rápida) -->
+    <div class="mx-auto mt-3.5 max-w-[980px] px-4">
+      <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--card)] px-3.5 py-2.5 backdrop-blur-md">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
+              Plano Ativo
+            </span>
+            <span class="truncate text-sm font-extrabold text-[var(--ink)]">
+              {{ activePlanData.label }}
+            </span>
+          </div>
+          <div v-if="activePlanData.division" class="mt-0.5 truncate text-[11px] text-[var(--ink-dim)]">
+            {{ activePlanData.division }} · {{ dayProgress.done }}/{{ dayProgress.total }} séries hoje ({{ dayProgress.pct }}%)
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            v-if="hasTodayInPlan && !isViewingToday"
+            type="button"
+            class="cursor-pointer rounded-xl border border-emerald-500/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/25"
+            @click="handleJumpDay(todayWeekday as DayKey)"
+          >
+            ⚡ Treino de Hoje
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded-xl border border-[var(--line)] bg-[var(--card2)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--ink-faint)]"
+            @click="planPickerOpen = !planPickerOpen"
+          >
+            {{ planPickerOpen ? '✕ Fechar Planos' : `🔀 Trocar Plano (${totalPlansCount})` }}
+          </button>
+        </div>
+      </div>
     </div>
 
-    <div class="library-tools">
-      <input
-        v-model="planSearchTerm"
-        class="plan-search"
-        type="search"
-        placeholder="🔎 Buscar estratégia, foco ou divisão…"
-        autocomplete="off"
-      />
-    </div>
+    <template v-if="planPickerOpen">
+      <div class="cat-filter">
+        <button
+          v-for="catKey in availableCategories"
+          :key="catKey"
+          type="button"
+          class="cat-btn"
+          :class="{ active: catKey === currentCategoryFilter }"
+          @click="setCategory(catKey)"
+        >
+          {{ CATEGORY_LABELS[catKey] }}
+        </button>
+      </div>
 
-    <div class="plan-switch">
-      <button
-        v-for="pk in visiblePlans"
-        :key="pk"
-        type="button"
-        class="plan-btn"
-        :class="{
-          active: pk === store.currentPlan,
-          highlight: isEmergency(pk),
-          recommended: isRecommended(pk)
-        }"
-        @click="store.selectPlan(pk)"
-      >
-        <span class="pname">{{ isEmergency(pk) ? '🚨 ' : '' }}{{ PLANS[pk].label }}</span>
-        <span class="pdesc">{{ PLANS[pk].desc }}</span>
-        <span v-if="PLANS[pk].division" class="pdiv" :title="PLANS[pk].division">
-          {{ PLANS[pk].division }}
-        </span>
-      </button>
-    </div>
+      <div class="library-tools">
+        <input
+          v-model="planSearchTerm"
+          class="plan-search"
+          type="search"
+          placeholder="🔎 Buscar estratégia, foco ou divisão…"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="plan-switch">
+        <button
+          v-for="pk in visiblePlans"
+          :key="pk"
+          type="button"
+          class="plan-btn"
+          :class="{
+            active: pk === store.currentPlan,
+            highlight: isEmergency(pk),
+            recommended: isRecommended(pk)
+          }"
+          @click="pickPlanAndCollapse(pk)"
+        >
+          <span class="pname">{{ isEmergency(pk) ? '🚨 ' : '' }}{{ PLANS[pk].label }}</span>
+          <span class="pdesc">{{ PLANS[pk].desc }}</span>
+          <span v-if="PLANS[pk].division" class="pdiv" :title="PLANS[pk].division">
+            {{ PLANS[pk].division }}
+          </span>
+        </button>
+      </div>
+    </template>
 
     <!-- Barra de Ações Rápidas -->
     <div class="quick-toolbar">

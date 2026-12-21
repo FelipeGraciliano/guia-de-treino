@@ -257,10 +257,10 @@ const techGlossaryList = Object.values(ADVANCED_TECHNIQUES_INFO);
 
           <div class="progress-actions">
             <button type="button" class="summary-btn progress-action" @click="store.exportProgress()">
-              📤 Fazer backup dos dados
+              📤 Backup Completo (Treino + Dieta)
             </button>
             <button type="button" class="summary-btn progress-action" @click="triggerImport">
-              📥 Restaurar backup
+              📥 Restaurar Backup (.json)
             </button>
             <input
               ref="fileInputRef"
@@ -271,7 +271,7 @@ const techGlossaryList = Object.values(ADVANCED_TECHNIQUES_INFO);
             />
           </div>
           <div class="progress-note">
-            Os dados ficam salvos com segurança neste navegador. Exporte um backup para não perder o progresso caso troque de aparelho.
+            Os dados de treinos, cargas, dieta e combos ficam salvos neste navegador. Exporte um backup completo para não perder o progresso caso troque de aparelho.
           </div>
         </template>
 

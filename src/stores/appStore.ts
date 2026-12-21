@@ -3,7 +3,14 @@ import { defineStore } from 'pinia';
 import type { DayKey, MindMap, WorkoutProgress } from '../types/workout';
 import { PLANS } from '../data/plans';
 import { findMindMap } from '../data/mindMaps';
-import { exId, logId, setsCountFromScheme, todayStr } from '../utils/exerciseHelpers';
+import {
+  exId,
+  findPreviousExerciseSession,
+  logId,
+  setsCountFromScheme,
+  todayStr
+} from '../utils/exerciseHelpers';
+import { useDietStore } from './dietStore';
 
 const STORAGE_KEY = 'workout-progress';
 const STORAGE_VERSION = 2;
@@ -197,7 +204,14 @@ export const useAppStore = defineStore('app', () => {
     progress.value.history[base] = progress.value.history[base].slice(0, 10);
   }
 
-  function toggleSet(planKey: string, dayKey: DayKey, gi: number, ei: number, si: number, total: number) {
+  function toggleSet(
+    planKey: string,
+    dayKey: DayKey,
+    gi: number,
+    ei: number,
+    si: number,
+    total: number
+  ): boolean {
     const id = exId(planKey, dayKey, gi, ei);
     const today = todayStr();
     const saved = progress.value.checks[id];
@@ -216,6 +230,7 @@ export const useAppStore = defineStore('app', () => {
       addHistoryEntry(planKey, dayKey, gi, ei, variants[vIdx] || ex.name);
     }
     saveProgress();
+    return Boolean(currentSets[si]);
   }
 
   function saveSetLog(
@@ -239,6 +254,35 @@ export const useAppStore = defineStore('app', () => {
       addHistoryEntry(planKey, dayKey, gi, ei, variants[vIdx] || ex.name);
     }
     saveProgress();
+  }
+
+  function applyPreviousSets(
+    planKey: string,
+    dayKey: DayKey,
+    gi: number,
+    ei: number,
+    variantName: string,
+    totalSets: number
+  ): boolean {
+    const base = exId(planKey, dayKey, gi, ei);
+    const prev = findPreviousExerciseSession(progress.value.history[base] || [], variantName);
+    if (!prev || !prev.sets.length) {
+      showToast('Sem treino anterior salvo para este exercício');
+      return false;
+    }
+    for (let si = 0; si < totalSets; si++) {
+      const source = prev.sets.find((s) => s.set === si + 1) || prev.sets[si];
+      if (!source) continue;
+      const lid = logId(planKey, dayKey, gi, ei, si);
+      progress.value.logs[lid] = {
+        weight: source.weight || '',
+        reps: source.reps || ''
+      };
+    }
+    addHistoryEntry(planKey, dayKey, gi, ei, variantName);
+    saveProgress();
+    showToast('↺ Cargas da última sessão aplicadas!');
+    return true;
   }
 
   function selectVariant(planKey: string, dayKey: DayKey, gi: number, ei: number, variantIdx: number) {
@@ -292,22 +336,24 @@ export const useAppStore = defineStore('app', () => {
   }
 
   function exportProgress() {
+    const dietStore = useDietStore();
     const payload = {
       app: 'Treino Felipe — Hipertrofia & Deficit',
       version: STORAGE_VERSION,
       exportedAt: new Date().toISOString(),
-      progress: progress.value
+      progress: progress.value,
+      diet: dietStore.exportDietPayload()
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `treino-backup-${todayStr()}.json`;
+    a.download = `treino-dieta-backup-${todayStr()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast('📤 Backup exportado');
+    showToast('📤 Backup completo exportado (Treino + Dieta)');
   }
 
   async function importProgressFile(file: File): Promise<boolean> {
@@ -318,6 +364,9 @@ export const useAppStore = defineStore('app', () => {
       if (!parsed) throw new Error('Formato inválido');
       progress.value = parsed;
       writeLocalProgress(progress.value);
+      if (data.diet) {
+        useDietStore().importDietPayload(data.diet);
+      }
       if (parsed.lastPlan && PLANS[parsed.lastPlan]) {
         currentPlan.value = parsed.lastPlan;
         const keys = Object.keys(PLANS[parsed.lastPlan].days) as DayKey[];
@@ -326,7 +375,7 @@ export const useAppStore = defineStore('app', () => {
             ? parsed.lastDay
             : keys[0] || 'seg';
       }
-      showToast('📥 Backup restaurado com sucesso!');
+      showToast(data.diet ? '📥 Backup completo restaurado (Treino + Dieta)!' : '📥 Backup de treino restaurado!');
       return true;
     } catch (e) {
       console.error(e);
@@ -385,6 +434,7 @@ export const useAppStore = defineStore('app', () => {
     getLog,
     toggleSet,
     saveSetLog,
+    applyPreviousSets,
     selectVariant,
     resetDay,
     setExperimentAnswer,

@@ -37,6 +37,28 @@ export interface FoodLogEntry {
   fat: number;
 }
 
+export interface DietComboItem {
+  foodId: string;
+  name: string;
+  amount: number;
+  unit: 'g' | 'ml' | 'un';
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface DietCombo {
+  id: string;
+  name: string;
+  defaultMeal: MealSlot;
+  items: DietComboItem[];
+  totalKcal: number;
+  totalProtein: number;
+  totalCarbs: number;
+  totalFat: number;
+}
+
 export const FOOD_DATABASE: FoodItem[] = [
   // PROTEÍNAS
   {
