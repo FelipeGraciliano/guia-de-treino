@@ -2,7 +2,13 @@
 import { computed, ref } from 'vue';
 import { formatIsoDate, shiftIsoDate, useDietStore } from '../../stores/dietStore';
 import { useAppStore } from '../../stores/appStore';
-import { MEAL_LABELS, type FoodCategory, type FoodItem, type MealSlot } from '../../data/foods';
+import {
+  MEAL_LABELS,
+  MEAL_SLOT_ORDER,
+  type FoodCategory,
+  type FoodItem,
+  type MealSlot
+} from '../../data/foods';
 import DietAiAssistantPanel from './DietAiAssistantPanel.vue';
 
 const emit = defineEmits<{
@@ -33,6 +39,21 @@ const selectedMeal = ref<MealSlot>('almoco');
 // ---- Combos salvos ----
 const savingMealSlot = ref<MealSlot | null>(null);
 const comboTitleDraft = ref('');
+
+// ---- Edição inline da quantidade de alimento ----
+const editingEntryId = ref<string | null>(null);
+const editingEntryAmount = ref<number>(100);
+
+function startEditEntry(entryId: string, currentAmount: number) {
+  editingEntryId.value = entryId;
+  editingEntryAmount.value = currentAmount;
+}
+
+function confirmEditEntry(entryId: string) {
+  const ok = diet.updateEntryAmount(entryId, editingEntryAmount.value);
+  editingEntryId.value = null;
+  if (ok) appStore.showToast('✏️ Quantidade e macros recalculados');
+}
 
 function openSaveCombo(ms: MealSlot) {
   savingMealSlot.value = ms;
@@ -208,7 +229,13 @@ const maxWeekKcal = computed(() => {
   return Math.max(diet.tdee + 200, ...vals, 2500);
 });
 
-const mealSlots: MealSlot[] = ['cafe', 'almoco', 'lanche', 'janta'];
+const mealSlots = MEAL_SLOT_ORDER;
+const showAllMeals = ref(false);
+const visibleMealSlots = computed(() =>
+  showAllMeals.value
+    ? mealSlots
+    : mealSlots.filter((ms) => diet.entriesByMeal(ms).length > 0)
+);
 const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
   { id: 'all', label: 'Todos' },
   { id: 'proteina', label: '🥩 Proteínas' },
@@ -371,6 +398,49 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
             </template>
             <template v-else>Meta batida ✓</template>
           </div>
+        </div>
+      </div>
+
+      <!-- Controle rápido de Hidratação -->
+      <div class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--card2)] p-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs">
+            <span class="font-bold text-[var(--ink)]">💧 Água hoje:</span>
+            <span class="ml-1 font-extrabold text-cyan-400">{{ (diet.dayWaterMl / 1000).toFixed(2) }}L</span>
+            <span class="text-[11px] text-[var(--ink-faint)]"> / {{ diet.waterLiters }}L</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              class="cursor-pointer rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1 text-[10.5px] font-bold text-cyan-300 hover:bg-cyan-500/25"
+              @click="diet.addWaterMl(250)"
+            >
+              +250ml
+            </button>
+            <button
+              type="button"
+              class="cursor-pointer rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1 text-[10.5px] font-bold text-cyan-300 hover:bg-cyan-500/25"
+              @click="diet.addWaterMl(500)"
+            >
+              +500ml
+            </button>
+            <button
+              v-if="diet.dayWaterMl > 0"
+              type="button"
+              class="cursor-pointer rounded-lg border border-[var(--line)] px-2 py-1 text-[10.5px] text-[var(--ink-faint)] hover:text-[var(--ink)]"
+              @click="diet.addWaterMl(-250)"
+            >
+              -250
+            </button>
+          </div>
+        </div>
+        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/25">
+          <div
+            class="h-full rounded-full bg-cyan-400 transition-all duration-300"
+            :style="{
+              width: Math.min(100, Math.round((diet.dayWaterMl / Math.max(1, diet.waterTargetMl)) * 100)) + '%'
+            }"
+          ></div>
         </div>
       </div>
     </div>
@@ -647,13 +717,34 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
       </div>
     </div>
 
-    <!-- Refeições Registradas do Dia -->
-    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <!-- Refeições Registradas do Dia (dinâmicas conforme você come) -->
+    <div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-[var(--ink)]">
+          🍽️ Refeições de Hoje ({{ visibleMealSlots.length }} ativa{{ visibleMealSlots.length === 1 ? '' : 's' }})
+        </span>
+        <button
+          type="button"
+          class="cursor-pointer rounded-lg border border-[var(--line)] bg-[var(--card2)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-dim)] hover:text-[var(--ink)]"
+          @click="showAllMeals = !showAllMeals"
+        >
+          {{ showAllMeals ? 'Mostrar só as de hoje' : `Mostrar todas (${mealSlots.length})` }}
+        </button>
+      </div>
+
       <div
-        v-for="ms in mealSlots"
-        :key="'meal-' + ms"
-        class="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3.5"
+        v-if="!visibleMealSlots.length"
+        class="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--card)] p-4 text-center text-xs text-[var(--ink-dim)]"
       >
+        Nenhuma refeição registrada hoje ainda. Pese os alimentos no <b>Coach IA</b> (ele já calcula e lança sozinho!) ou adicione acima no horário que preferir (Café, Almoço, Pré/Pós-Treino, Lanche ou Janta).
+      </div>
+
+      <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div
+          v-for="ms in visibleMealSlots"
+          :key="'meal-' + ms"
+          class="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3.5"
+        >
         <div class="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <span class="text-xs font-bold text-[var(--ink)]">{{ MEAL_LABELS[ms] }}</span>
           <div class="flex items-center gap-2">
@@ -707,10 +798,36 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
             :key="entry.id"
             class="flex items-center justify-between gap-2 rounded-xl bg-[var(--card2)] px-2.5 py-1.5 text-xs"
           >
-            <div class="min-w-0">
-              <div class="truncate font-semibold text-[var(--ink)]">
-                {{ entry.name }}
-                <span class="font-normal text-[var(--ink-faint)]">({{ entry.amount }}{{ entry.unit }})</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--ink)]">
+                <span class="truncate">{{ entry.name }}</span>
+                <template v-if="editingEntryId === entry.id">
+                  <input
+                    v-model.number="editingEntryAmount"
+                    type="number"
+                    step="any"
+                    min="0.1"
+                    class="w-16 rounded-md border border-blue-400 bg-[var(--bg)] px-1.5 py-0.5 text-center text-[11px] font-extrabold text-[var(--ink)] outline-none"
+                    @keyup.enter="confirmEditEntry(entry.id)"
+                  />
+                  <span class="text-[10.5px] text-[var(--ink-dim)]">{{ entry.unit }}</span>
+                  <button
+                    type="button"
+                    class="cursor-pointer rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-950"
+                    @click="confirmEditEntry(entry.id)"
+                  >
+                    ✓
+                  </button>
+                </template>
+                <button
+                  v-else
+                  type="button"
+                  class="cursor-pointer rounded-md border border-[var(--line)] bg-[var(--card)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--ink-dim)] hover:border-blue-400 hover:text-[var(--ink)]"
+                  title="Toque para ajustar o peso/quantidade"
+                  @click="startEditEntry(entry.id, entry.amount)"
+                >
+                  {{ entry.amount }}{{ entry.unit }} ✏️
+                </button>
               </div>
               <div class="text-[10.5px] text-[var(--ink-faint)]">
                 {{ entry.kcal }} kcal · P {{ entry.protein }}g · C {{ entry.carbs }}g · G {{ entry.fat }}g
@@ -726,6 +843,7 @@ const categoryChips: Array<{ id: 'all' | FoodCategory; label: string }> = [
             </button>
           </div>
         </div>
+      </div>
       </div>
     </div>
 

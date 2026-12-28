@@ -14,14 +14,36 @@ export interface FoodItem {
   note?: string;
 }
 
-export type MealSlot = 'cafe' | 'almoco' | 'lanche' | 'janta';
+export type MealSlot =
+  | 'cafe'
+  | 'almoco'
+  | 'pre_treino'
+  | 'pos_treino'
+  | 'lanche'
+  | 'janta';
+
+export const MEAL_SLOT_ORDER: MealSlot[] = [
+  'pre_treino',
+  'cafe',
+  'pos_treino',
+  'almoco',
+  'lanche',
+  'janta'
+];
 
 export const MEAL_LABELS: Record<MealSlot, string> = {
   cafe: '☀️ Café da Manhã',
   almoco: '🍛 Almoço',
-  lanche: '⚡ Lanche / Pré-Treino',
+  pre_treino: '⚡ Pré-Treino',
+  pos_treino: '💪 Pós-Treino',
+  lanche: '🥜 Lanche / Proteico',
   janta: '🌙 Janta / Ceia'
 };
+
+export function parseValidMealSlot(raw: unknown): MealSlot | undefined {
+  if (typeof raw !== 'string') return undefined;
+  return (MEAL_SLOT_ORDER as string[]).includes(raw) ? (raw as MealSlot) : undefined;
+}
 
 export interface FoodLogEntry {
   id: string;

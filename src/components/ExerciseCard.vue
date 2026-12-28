@@ -64,15 +64,16 @@ const overload = computed(() =>
   computeOverloadStats(
     store.progress.history[id.value] || [],
     currentName.value,
-    todayLogs.value
+    todayLogs.value,
+    props.ex.scheme
   )
 );
 
-const restRec = computed(() =>
-  recommendedRestForExercise(currentName.value, props.ex.scheme, props.ex.advanced)
-);
-
 const isAnchor = computed(() => isAnchorExercise(props.ex, props.gi, props.ei));
+
+const restRec = computed(() =>
+  recommendedRestForExercise(currentName.value, props.ex.scheme, props.ex.advanced, isAnchor.value)
+);
 
 const isTimerHere = computed(
   () =>
@@ -176,33 +177,62 @@ function onRepsInput(si: number, event: Event) {
 
     <div
       v-if="overload.hasPrevious || overload.isPR"
-      class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--card2)] px-2.5 py-1.5 text-[11px]"
+      class="mt-2.5 space-y-1.5 rounded-xl border border-[var(--line)] bg-[var(--card2)] px-2.5 py-2 text-[11px]"
     >
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span
-          v-if="overload.isPR"
-          class="rounded-md bg-amber-400/20 px-2 py-0.5 font-extrabold text-amber-300"
-        >
-          🏆 Novo PR! (+{{ overload.prDeltaKg }}kg)
-        </span>
-        <span v-if="overload.hasPrevious" class="text-[var(--ink-dim)]">
-          📌 Última ({{ overload.lastDate }}): <b class="text-[var(--ink)]">{{ overload.lastSummary }}</b>
-        </span>
-        <span
-          v-if="overload.bestPrevWeight > 0 && !overload.isPR"
-          class="text-[var(--ink-faint)]"
-        >
-          · Recorde: {{ overload.bestPrevWeight }}kg
-        </span>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span
+            v-if="overload.isPR"
+            class="rounded-md bg-amber-400/20 px-2 py-0.5 font-extrabold text-amber-300"
+          >
+            🏆 Novo PR! (+{{ overload.prDeltaKg }}kg)
+          </span>
+          <span v-if="overload.hasPrevious" class="text-[var(--ink-dim)]">
+            📌 Última ({{ overload.lastDate }}): <b class="text-[var(--ink)]">{{ overload.lastSummary }}</b>
+          </span>
+          <span
+            v-if="overload.bestPrevWeight > 0 && !overload.isPR"
+            class="text-[var(--ink-faint)]"
+          >
+            · Recorde: {{ overload.bestPrevWeight }}kg
+          </span>
+        </div>
+        <div v-if="overload.hasPrevious" class="flex flex-wrap items-center gap-1">
+          <button
+            v-if="overload.suggestedWeightKg && !overload.isPR"
+            type="button"
+            class="cursor-pointer rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-300 hover:bg-emerald-500/25"
+            @click="
+              store.applyPreviousSets(
+                planKey,
+                dayKey,
+                gi,
+                ei,
+                currentName,
+                setsCount,
+                overload.suggestedWeightKg
+              )
+            "
+          >
+            📈 {{ overload.suggestedWeightKg }}kg
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg border border-blue-500/35 bg-blue-500/15 px-2 py-0.5 text-[10.5px] font-bold text-blue-300 hover:bg-blue-500/25"
+            @click="store.applyPreviousSets(planKey, dayKey, gi, ei, currentName, setsCount)"
+          >
+            ↺ Repetir cargas
+          </button>
+        </div>
       </div>
-      <button
-        v-if="overload.hasPrevious"
-        type="button"
-        class="cursor-pointer rounded-lg border border-blue-500/35 bg-blue-500/15 px-2 py-0.5 text-[10.5px] font-bold text-blue-300 hover:bg-blue-500/25"
-        @click="store.applyPreviousSets(planKey, dayKey, gi, ei, currentName, setsCount)"
+
+      <div
+        v-if="overload.targetSuggestionText && !overload.isPR"
+        class="text-[10.5px] font-semibold"
+        :class="overload.suggestedWeightKg ? 'text-emerald-400' : 'text-[var(--ink-dim)]'"
       >
-        ↺ Repetir cargas
-      </button>
+        {{ overload.targetSuggestionText }}
+      </div>
     </div>
 
     <div class="sets-row">

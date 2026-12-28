@@ -8,6 +8,7 @@ interface RestTimerPrefs {
   autoStartOnSet: boolean;
   soundEnabled: boolean;
   useSmartRest: boolean;
+  keepScreenAwake: boolean;
 }
 
 function loadPrefs(): RestTimerPrefs {
@@ -15,7 +16,8 @@ function loadPrefs(): RestTimerPrefs {
     defaultSeconds: 90,
     autoStartOnSet: true,
     soundEnabled: true,
-    useSmartRest: true
+    useSmartRest: true,
+    keepScreenAwake: true
   };
   try {
     const raw = localStorage.getItem(TIMER_PREFS_KEY);
@@ -52,6 +54,32 @@ export const useRestTimerStore = defineStore('restTimer', () => {
   let endTimestamp = 0;
   let tickInterval: ReturnType<typeof setInterval> | null = null;
   let audioCtx: AudioContext | null = null;
+  let wakeLock: { release?: () => Promise<void> } | null = null;
+
+  async function requestWakeLock() {
+    if (!prefs.value.keepScreenAwake) return;
+    try {
+      const nav = navigator as unknown as {
+        wakeLock?: { request: (type: 'screen') => Promise<{ release?: () => Promise<void> }> };
+      };
+      if (nav.wakeLock && !wakeLock) {
+        wakeLock = await nav.wakeLock.request('screen');
+      }
+    } catch {
+      /* ignore unsupported or blocked */
+    }
+  }
+
+  function releaseWakeLock() {
+    try {
+      if (wakeLock?.release) {
+        wakeLock.release().catch(() => {});
+      }
+    } catch {
+      /* ignore */
+    }
+    wakeLock = null;
+  }
 
   function ensureAudioCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -113,7 +141,10 @@ export const useRestTimerStore = defineStore('restTimer', () => {
       clearTick();
       isRunning.value = false;
       isFinished.value = true;
+      releaseWakeLock();
       playAlertFeedback();
+    } else if (prefs.value.keepScreenAwake && !document.hidden && !wakeLock) {
+      requestWakeLock();
     }
   }
 
@@ -129,6 +160,7 @@ export const useRestTimerStore = defineStore('restTimer', () => {
     if (exerciseName !== undefined) activeExerciseName.value = exerciseName;
     if (exerciseId !== undefined) activeExerciseId.value = exerciseId;
     endTimestamp = Date.now() + dur * 1000;
+    requestWakeLock();
     tickInterval = setInterval(syncTick, 250);
   }
 
@@ -147,6 +179,7 @@ export const useRestTimerStore = defineStore('restTimer', () => {
     syncTick();
     clearTick();
     isRunning.value = false;
+    releaseWakeLock();
   }
 
   function resume() {
@@ -156,6 +189,7 @@ export const useRestTimerStore = defineStore('restTimer', () => {
     isRunning.value = true;
     isFinished.value = false;
     clearTick();
+    requestWakeLock();
     tickInterval = setInterval(syncTick, 250);
   }
 
@@ -178,6 +212,7 @@ export const useRestTimerStore = defineStore('restTimer', () => {
     isRunning.value = false;
     isFinished.value = false;
     remainingSeconds.value = 0;
+    releaseWakeLock();
   }
 
   function dismissFinished() {

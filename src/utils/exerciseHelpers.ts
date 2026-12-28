@@ -119,6 +119,18 @@ export interface OverloadStats {
   todayMaxWeight: number;
   isPR: boolean;
   prDeltaKg: number;
+  suggestedWeightKg: number | null;
+  targetSuggestionText: string;
+}
+
+export function parseSchemeRepCeiling(scheme?: string): number | null {
+  if (!scheme) return null;
+  const parts = scheme.split(/[×x]/i);
+  const repPart = parts[1] || scheme;
+  const nums = repPart.match(/\d+/g);
+  if (!nums || !nums.length) return null;
+  const maxRep = parseInt(nums[nums.length - 1], 10);
+  return Number.isFinite(maxRep) && maxRep > 0 ? maxRep : null;
 }
 
 export function parseWeightKg(raw: string): number {
@@ -142,7 +154,8 @@ export function findPreviousExerciseSession(
 export function computeOverloadStats(
   historyEntries: ExerciseHistoryEntry[],
   variantName: string,
-  todayLogs: SetLogEntry[]
+  todayLogs: SetLogEntry[],
+  scheme?: string
 ): OverloadStats {
   const today = todayStr();
   const pastAll = (historyEntries || []).filter((h) => h && h.date !== today && h.sets?.length);
@@ -184,6 +197,35 @@ export function computeOverloadStats(
   const isPR = bestPrevWeight > 0 && todayMaxWeight > bestPrevWeight;
   const prDeltaKg = isPR ? Math.round((todayMaxWeight - bestPrevWeight) * 10) / 10 : 0;
 
+  let suggestedWeightKg: number | null = null;
+  let targetSuggestionText = '';
+  const repCeiling = parseSchemeRepCeiling(scheme);
+
+  if (lastEntry && lastEntry.sets.length) {
+    const weightedSets = lastEntry.sets
+      .map((s) => ({
+        w: parseWeightKg(s.weight),
+        r: parseInt(String(s.reps || '').replace(/[^0-9]/g, ''), 10)
+      }))
+      .filter((x) => !Number.isNaN(x.w));
+
+    if (weightedSets.length) {
+      const topW = Math.max(...weightedSets.map((x) => x.w));
+      const setsAtTopW = weightedSets.filter((x) => x.w === topW && Number.isFinite(x.r));
+      const maxRepsAtTopW = setsAtTopW.length ? Math.max(...setsAtTopW.map((x) => x.r)) : NaN;
+
+      if (repCeiling && Number.isFinite(maxRepsAtTopW)) {
+        if (maxRepsAtTopW >= repCeiling) {
+          const step = topW >= 25 ? 2 : 1;
+          suggestedWeightKg = Math.round((topW + step) * 10) / 10;
+          targetSuggestionText = `📈 Bateu ${maxRepsAtTopW} reps! Sugestão hoje: subir para ${suggestedWeightKg} kg`;
+        } else {
+          targetSuggestionText = `🎯 Meta hoje: buscar ${Math.min(repCeiling, maxRepsAtTopW + 1)}+ reps com ${topW} kg`;
+        }
+      }
+    }
+  }
+
   return {
     hasPrevious: Boolean(lastEntry && lastSummary),
     lastSummary,
@@ -192,7 +234,9 @@ export function computeOverloadStats(
     bestPrevWeight,
     todayMaxWeight,
     isPR,
-    prDeltaKg
+    prDeltaKg,
+    suggestedWeightKg,
+    targetSuggestionText
   };
 }
 
@@ -212,40 +256,64 @@ function formatRestBadge(seconds: number): string {
 export function recommendedRestForExercise(
   name: string,
   scheme: string,
-  advanced?: string
+  advanced?: string,
+  isAnchor = false
 ): RestRecommendation {
   const lowReps = /\b([1-7]|8)\s*[–-]\s*(8|10)\b/.test(scheme);
   const highReps = /\b(15|18|20|25|30)\b/.test(scheme);
+  const isWarmupActivation = /^2\s*[×x]\s*12\s*[–-]\s*15$/i.test(scheme) && /pec deck|voador|crucifixo/i.test(name);
 
   let seconds = 90;
-  let reason = 'Hipertrofia controlada · equilíbrio entre carga e pump';
+  let reason = 'Isolado moderado · equilíbrio entre carga e pump (60–90s)';
 
-  if (/(agachamento(?!.*búlgaro)|leg press|stiff|terra|rack pull|hack)/i.test(name)) {
+  // 1. Compostos pesados axiais / membros inferiores
+  if (/(agachamento(?!.*búlgaro)|hack machine|leg press|stiff|levantamento terra|rack pull|passada|afundo)/i.test(name)) {
     seconds = 150;
-    reason = 'Composto pesado · recupera ATP e sistema nervoso';
-  } else if (
-    /(abdominal|elevação de pernas|prancha|panturrilha|gêmeos|ante[- ]?braço|punho|encolhimento|crucifixo inverso|face pull|elevação lateral|elevação frontal|rosca concentrada|rosca scott|rosca martelo|tríceps corda|tríceps polia)/i.test(
-      name
-    ) ||
-    highReps
-  ) {
-    seconds = 60;
-    reason = 'Isolador / core · mantém pump e densidade do treino';
-  } else if (
-    /(supino|desenvolvimento|puxada|pulldown|remada(?!.*alta)|barra fixa|mergulho|paralela|búlgaro|passada|afundo|hip thrust|elevação pélvica)/i.test(
+    reason = 'Composto pesado · recupera ATP, força e sistema nervoso';
+  }
+  // 2. Compostos / multiarticulares principais de superiores e glúteo (2min a 2m30)
+  else if (
+    /(supino|desenvolvimento|puxada|remada(?!.*alta)|barra fixa|mergulho|paralela|búlgaro|hip thrust|elevação pélvica)/i.test(
       name
     )
   ) {
     seconds = lowReps ? 150 : 120;
-    reason = 'Multiarticular · preserva força e progressão de carga';
+    reason = isAnchor
+      ? 'Âncora multiarticular · recupere 2–2m30 para manter progressão'
+      : 'Multiarticular · preserva força e rendimento entre séries';
+  }
+  // 3. Pré-exaustão leve (ativação)
+  else if (isWarmupActivation) {
+    seconds = 60;
+    reason = 'Ativação controlada sem falha · descanso curto antes da âncora';
+  }
+  // 4. Isoladores metabólicos, core, panturrilha e polias curtas (60s)
+  else if (
+    /(abdominal|elevação de pernas|prancha|panturrilha|gêmeos|cadeira abdutora|ante[- ]?braço|punho|crucifixo inverso|face pull|elevação lateral|elevação frontal|remada alta|rosca concentrada|rosca scott|rosca martelo|rosca 21|rosca inversa|tríceps (pulley com )?corda|tríceps unilateral|tríceps coice)/i.test(
+      name
+    )
+  ) {
+    seconds = isAnchor ? 90 : 60;
+    reason = isAnchor
+      ? 'Isolador Âncora (V-Shape) · 90s para sustentar carga limpa'
+      : 'Isolador / core · mantém pump e alta densidade';
+  }
+  // 5. Demais isoladores de tensão moderada / máquinas (90s ou 60s em reps altas)
+  else if (highReps) {
+    seconds = 75;
+    reason = 'Faixa metabólica (15+ reps) · descanso curto-moderado';
   } else if (lowReps) {
     seconds = 120;
     reason = 'Faixa de força (reps baixas) · exige recuperação maior';
   }
 
-  if (advanced && /drop/i.test(advanced) && seconds < 90) {
+  // Ajustes de técnicas avançadas
+  if (advanced && /drop/i.test(advanced) && seconds < 90 && !/(abdominal|elevação de pernas|panturrilha)/i.test(name)) {
     seconds = 90;
-    reason = 'Inclui Drop-set · recupere o fôlego entre séries';
+    reason = 'Inclui Drop-set · 90s para recuperar o fôlego entre séries';
+  } else if (advanced && /parciais/i.test(advanced) && seconds < 75) {
+    seconds = 75;
+    reason = 'Com parciais até exaustão · recupere 75s mantendo o pump';
   } else if (advanced && /rest[-\s]?pause/i.test(advanced)) {
     reason += ' · use 15s nas minisséries finais do Rest-Pause';
   }

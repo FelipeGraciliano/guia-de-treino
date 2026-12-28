@@ -1,5 +1,5 @@
 import type { DayKey, WeightLogEntry, WorkoutProgress } from '../types/workout';
-import type { FoodItem, MealSlot } from '../data/foods';
+import { MEAL_LABELS, parseValidMealSlot, type FoodItem, type MealSlot } from '../data/foods';
 import { PLANS } from '../data/plans';
 import {
   computeOverloadStats,
@@ -30,6 +30,25 @@ export type CoachAction =
         carbs: number;
         fat: number;
       }>;
+    }
+  | {
+      type: 'replace-meal-slot';
+      label: string;
+      meal: MealSlot;
+      items: Array<{
+        name: string;
+        amount: number;
+        unit: 'g' | 'ml' | 'un';
+        kcal: number;
+        protein: number;
+        carbs: number;
+        fat: number;
+      }>;
+    }
+  | {
+      type: 'remove-meal-entries';
+      label: string;
+      entryIds: string[];
     }
   | {
       type: 'swap-exercise';
@@ -81,6 +100,8 @@ export interface CoachDietSnapshot {
   weeklyAvgProtein: number;
   recentWeights?: WeightLogEntry[];
   weightDeltaKg?: number;
+  waterMl?: number;
+  waterTargetMl?: number;
 }
 
 export interface CoachWorkoutSnapshot {
@@ -472,6 +493,7 @@ export function buildLiveAppContextPrompt(
 - Modo atual: ${diet.mode === 'deficit' ? `Déficit (-${diet.customDeficit} kcal/dia)` : 'Manutenção'} -> Meta diária: ${diet.targetCals} kcal
 - Metas de macros: Proteína ${diet.protTarget}g | Carboidrato ${diet.carbTarget}g | Gordura ${diet.fatTarget}g
 - Consumido HOJE: ${diet.dayTotals.kcal} kcal (P: ${diet.dayTotals.protein}g, C: ${diet.dayTotals.carbs}g, G: ${diet.dayTotals.fat}g)
+- Água hoje: ${((diet.waterMl || 0) / 1000).toFixed(2)}L / ${((diet.waterTargetMl || 3500) / 1000).toFixed(1)}L
 - Saldo de hoje vs Manutenção (GCD): ${diet.dayTotals.kcal - diet.tdee} kcal | Restante para meta: ${diet.targetCals - diet.dayTotals.kcal} kcal
 - Refeições de hoje: ${dietItemsText}
 - Semana (últimos 7 dias, ${diet.weeklyLoggedDays}/7 preenchidos): saldo acumulado ${diet.weeklyAccumulatedBalance} kcal | média ${diet.weeklyAvgKcal} kcal/dia e ${diet.weeklyAvgProtein}g prot/dia
@@ -486,6 +508,23 @@ export function buildLiveAppContextPrompt(
 ${exercisesText}`;
 }
 
+function parseActionFoodItems(rawItems: unknown[]) {
+  return rawItems
+    .filter((it) => it && typeof (it as Record<string, unknown>).name === 'string')
+    .map((it) => {
+      const obj = it as Record<string, unknown>;
+      return {
+        name: String(obj.name).trim(),
+        amount: Math.max(0.1, Number(obj.amount) || 1),
+        unit: (obj.unit === 'ml' || obj.unit === 'un' ? obj.unit : 'g') as 'g' | 'ml' | 'un',
+        kcal: Math.max(0, Math.round(Number(obj.kcal) || 0)),
+        protein: Math.max(0, Math.round((Number(obj.protein) || 0) * 10) / 10),
+        carbs: Math.max(0, Math.round((Number(obj.carbs) || 0) * 10) / 10),
+        fat: Math.max(0, Math.round((Number(obj.fat) || 0) * 10) / 10)
+      };
+    });
+}
+
 function sanitizeCoachActions(rawList: unknown): CoachAction[] {
   if (!Array.isArray(rawList)) return [];
   const actions: CoachAction[] = [];
@@ -495,33 +534,41 @@ function sanitizeCoachActions(rawList: unknown): CoachAction[] {
     const item = raw as Record<string, unknown>;
 
     if (item.type === 'log-meal' && Array.isArray(item.items) && item.items.length) {
-      const meal: MealSlot =
-        item.meal === 'cafe' || item.meal === 'almoco' || item.meal === 'lanche' || item.meal === 'janta'
-          ? item.meal
-          : 'almoco';
-      const parsedItems = item.items
-        .filter((it) => it && typeof (it as Record<string, unknown>).name === 'string')
-        .map((it) => {
-          const obj = it as Record<string, unknown>;
-          return {
-            name: String(obj.name).trim(),
-            amount: Math.max(0.1, Number(obj.amount) || 1),
-            unit: (obj.unit === 'ml' || obj.unit === 'un' ? obj.unit : 'g') as 'g' | 'ml' | 'un',
-            kcal: Math.max(0, Math.round(Number(obj.kcal) || 0)),
-            protein: Math.max(0, Math.round((Number(obj.protein) || 0) * 10) / 10),
-            carbs: Math.max(0, Math.round((Number(obj.carbs) || 0) * 10) / 10),
-            fat: Math.max(0, Math.round((Number(obj.fat) || 0) * 10) / 10)
-          };
-        });
+      const meal: MealSlot = parseValidMealSlot(item.meal) || 'almoco';
+      const parsedItems = parseActionFoodItems(item.items);
       if (parsedItems.length) {
         actions.push({
           type: 'log-meal',
           label:
             typeof item.label === 'string' && item.label.trim()
               ? item.label.trim()
-              : `+ Lançar ${parsedItems.length} item(ns) no Diário`,
+              : `+ Lançar em ${MEAL_LABELS[meal]}`,
           meal,
           items: parsedItems
+        });
+      }
+    } else if (item.type === 'replace-meal-slot' && Array.isArray(item.items)) {
+      const meal: MealSlot = parseValidMealSlot(item.meal) || 'janta';
+      const parsedItems = parseActionFoodItems(item.items);
+      actions.push({
+        type: 'replace-meal-slot',
+        label:
+          typeof item.label === 'string' && item.label.trim()
+            ? item.label.trim()
+            : `✏️ Atualizar ${MEAL_LABELS[meal]}`,
+        meal,
+        items: parsedItems
+      });
+    } else if (item.type === 'remove-meal-entries' && Array.isArray(item.entryIds)) {
+      const entryIds = item.entryIds.filter((id): id is string => typeof id === 'string' && Boolean(id));
+      if (entryIds.length) {
+        actions.push({
+          type: 'remove-meal-entries',
+          label:
+            typeof item.label === 'string' && item.label.trim()
+              ? item.label.trim()
+              : `🗑️ Remover ${entryIds.length} item(ns) do Diário`,
+          entryIds
         });
       }
     } else if (
@@ -597,14 +644,25 @@ export async function askCoachWithGemini(params: {
   const systemInstruction = `Você é o Coach Pessoal completo do Felipe (Personal Trainer especialista em biomecânica/hipertrofia + Nutricionista Esportivo) integrado dentro do app dele.
 Responda sempre em português brasileiro claro, direto, motivador e prático.
 Use os dados reais abaixo (treinos, cargas, histórico, déficit calórico, macros e semana) para dar respostas personalizadas com números concretos.
-Quando sugerir ajustes de carga, substituições de exercícios ou refeições, vá direto ao ponto em tópicos curtos fáceis de ler no celular.
+IMPORTANTE SOBRE A DIETA E ROTINA DO FELIPE:
+- Ele **treina de manhã**! Portanto a ordem natural do dia dele costuma começar com "pre_treino" / "cafe" / "pos_treino" antes do "almoco", seguindo para "lanche" (ex.: lanche proteico) e "janta" (opcional).
+- A rotina de refeições dele NÃO é fixa: ele pode usar "pre_treino", "cafe", "pos_treino", "almoco", "lanche" e "janta" livremente.
+- Muitas vezes ele bate a meta em 3 refeições, pula a janta fazendo um lanche proteico ou concentra mais carboidratos de manhã (pré/pós-treino). Nunca force 4 refeições se ele já bateu os macros.
+- Ele costuma pesar cada alimento na balança e te passar os pesos aqui no chat para você calcular kcal/P/C/G e manter o Diário sincronizado!
 
-AÇÕES EXECUTÁVEIS NO APP (MUITO IMPORTANTE):
-Somente quando fizer sentido direto para o que o Felipe pediu (por exemplo: ele relatou alimentos que comeu para lançar, pediu para trocar um exercício por outra variação listada, ou pediu para ajustar a meta de kcal/proteína), inclua NO FINAL da resposta um bloco \`\`\`coach_action contendo um array JSON com 1 a 2 ações no formato:
-- Lançar refeição: {"type":"log-meal","label":"+ Lançar no Almoço","meal":"almoco","items":[{"name":"Arroz cozido","amount":105,"unit":"g","kcal":136,"protein":2.6,"carbs":29.4,"fat":0.2}]}
-- Trocar variação do exercício (use exatamente planKey, dayKey, gi, ei e índice da Variações listada): {"type":"swap-exercise","label":"🔁 Trocar para Supino Reto Máquina","planKey":"rec","dayKey":"seg","gi":0,"ei":0,"variantIdx":1,"variantName":"Supino Reto Máquina"}
-- Ajustar meta manual de dieta: {"type":"update-diet-goals","label":"🎯 Aplicar 1900 kcal · 150g P","calories":1900,"protein":150}
-Se for só dúvida explicativa sem alteração pedida, NÃO inclua bloco coach_action.
+AÇÕES EXECUTÁVEIS NO APP (OBRIGATÓRIO QUANDO HOUVER ALTERAÇÃO DE DIETA/TREINO):
+Sempre que o Felipe:
+1) Relatar ou pesar alimentos que comeu (ex.: "pesei 180g frango e 120g arroz", "no pós treino mandei whey...", "almocei..."): calcule os macros item a item e INCLUA \`\`\`coach_action com "log-meal" no final! (Se ele disse "pesei X" no contexto de lançamento real, gere o "log-meal"; só NÃO gere se ele perguntar hipoteticamente "e se eu comer...?").
+2) Pedir para corrigir, substituir ou remover algo já lançado hoje (use os "id=..." listados em Refeições de hoje!): use "replace-meal-slot" (para trocar todos os itens de uma refeição) ou "remove-meal-entries" (para apagar itens específicos por id, podendo combinar com "log-meal" se mudou um peso).
+3) Pedir para trocar variação de exercício do treino de hoje: use "swap-exercise".
+4) Pedir para ajustar meta diária de kcal/proteína: use "update-diet-goals".
+
+Formato exato do bloco final \`\`\`coach_action (array JSON):
+- Adicionar refeição ("cafe" | "almoco" | "pre_treino" | "pos_treino" | "lanche" | "janta"): {"type":"log-meal","label":"+ Lançar no Pós-Treino","meal":"pos_treino","items":[{"name":"Frango grelhado","amount":180,"unit":"g","kcal":279,"protein":55.8,"carbs":0,"fat":5.4}]}
+- Substituir uma refeição inteira (ex.: trocar janta por lanche proteico): {"type":"replace-meal-slot","label":"✏️ Atualizar Janta","meal":"janta","items":[...]}
+- Remover itens lançados (use os IDs exatos listados em Refeições de hoje): {"type":"remove-meal-entries","label":"🗑️ Remover item","entryIds":["1766..."]}
+- Trocar variação do exercício: {"type":"swap-exercise","label":"🔁 Trocar para Supino Reto Máquina","planKey":"rec","dayKey":"seg","gi":0,"ei":0,"variantIdx":1,"variantName":"Supino Reto Máquina"}
+- Ajustar meta manual: {"type":"update-diet-goals","label":"🎯 Aplicar 1900 kcal · 150g P","calories":1900,"protein":150}
 
 ${contextBlock}`;
 
@@ -665,7 +723,7 @@ export function buildOfflineCoachReply(
       const targetMeal = parsedFood.detectedMeal || 'almoco';
       actions.push({
         type: 'log-meal',
-        label: `+ Lançar ${parsedFood.matched.length} item(ns) no Diário (${parsedFood.totals.kcal} kcal)`,
+        label: `+ Lançar em ${MEAL_LABELS[targetMeal]} (${parsedFood.totals.kcal} kcal)`,
         meal: targetMeal,
         items: parsedFood.matched.map((m) => ({
           name: m.food.name,

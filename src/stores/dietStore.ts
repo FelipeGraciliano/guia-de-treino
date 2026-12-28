@@ -14,6 +14,7 @@ const DIET_LOGS_KEY = 'diet_logs_felipe';
 const DIET_CUSTOM_FOODS_KEY = 'diet_custom_foods_felipe';
 const DIET_COMBOS_KEY = 'diet_combos_felipe';
 const DIET_WEIGHTS_KEY = 'diet_weights_felipe';
+const DIET_WATER_KEY = 'diet_water_felipe';
 
 export function formatIsoDate(d: Date): string {
   const y = d.getFullYear();
@@ -106,12 +107,26 @@ function loadWeightHistory(): WeightLogEntry[] {
   return [];
 }
 
+function loadWaterByDate(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(DIET_WATER_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    }
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
 export const useDietStore = defineStore('diet', () => {
   const state = ref<DietState>(loadSavedDiet());
   const logs = ref<FoodLogEntry[]>(loadSavedLogs());
   const customFoods = ref<FoodItem[]>(loadCustomFoods());
   const combos = ref<DietCombo[]>(loadSavedCombos());
   const weightHistory = ref<WeightLogEntry[]>(loadWeightHistory());
+  const waterByDate = ref<Record<string, number>>(loadWaterByDate());
   const selectedDate = ref<string>(formatIsoDate(new Date()));
 
   watch(
@@ -167,6 +182,18 @@ export const useDietStore = defineStore('diet', () => {
     (val) => {
       try {
         localStorage.setItem(DIET_WEIGHTS_KEY, JSON.stringify(val));
+      } catch {
+        /* ignore */
+      }
+    },
+    { deep: true }
+  );
+
+  watch(
+    waterByDate,
+    (val) => {
+      try {
+        localStorage.setItem(DIET_WATER_KEY, JSON.stringify(val));
       } catch {
         /* ignore */
       }
@@ -267,10 +294,11 @@ export const useDietStore = defineStore('diet', () => {
     return Math.round(entriesByMeal(meal).reduce((s, e) => s + e.kcal, 0));
   }
 
-  function addFoodFromDb(food: FoodItem, amount: number, meal: MealSlot, date = selectedDate.value) {
+  function addFoodFromDb(food: FoodItem, amount: number, meal: MealSlot, date = selectedDate.value): string {
     const factor = amount / (food.baseAmount || 1);
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const entry: FoodLogEntry = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id,
       date,
       meal,
       foodId: food.id,
@@ -283,6 +311,7 @@ export const useDietStore = defineStore('diet', () => {
       fat: Math.round(food.fat * factor * 10) / 10
     };
     logs.value.push(entry);
+    return id;
   }
 
   function addCustomQuickEntry(params: {
@@ -295,10 +324,12 @@ export const useDietStore = defineStore('diet', () => {
     saveToCatalog?: boolean;
     baseAmount?: number;
     unit?: 'g' | 'ml' | 'un';
-  }) {
+    date?: string;
+  }): string {
     const unit = params.unit || 'un';
     const amount = params.baseAmount || 1;
     const foodId = `custom-${Date.now()}`;
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
     if (params.saveToCatalog) {
       customFoods.value.unshift({
@@ -315,8 +346,8 @@ export const useDietStore = defineStore('diet', () => {
     }
 
     logs.value.push({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      date: selectedDate.value,
+      id,
+      date: params.date || selectedDate.value,
       meal: params.meal,
       foodId,
       name: params.name,
@@ -327,6 +358,56 @@ export const useDietStore = defineStore('diet', () => {
       carbs: Math.round(params.carbs * 10) / 10,
       fat: Math.round(params.fat * 10) / 10
     });
+    return id;
+  }
+
+  function removeEntriesByIds(ids: string[]): FoodLogEntry[] {
+    if (!ids.length) return [];
+    const idSet = new Set(ids);
+    const removed = logs.value.filter((e) => idSet.has(e.id));
+    logs.value = logs.value.filter((e) => !idSet.has(e.id));
+    return removed;
+  }
+
+  function restoreEntries(entries: FoodLogEntry[]) {
+    if (!entries.length) return;
+    const existingIds = new Set(logs.value.map((e) => e.id));
+    const toAdd = entries.filter((e) => !existingIds.has(e.id));
+    logs.value.push(...toAdd);
+  }
+
+  function replaceMealSlot(
+    meal: MealSlot,
+    items: Array<{
+      name: string;
+      amount: number;
+      unit: 'g' | 'ml' | 'un';
+      kcal: number;
+      protein: number;
+      carbs: number;
+      fat: number;
+    }>,
+    date = selectedDate.value
+  ): { addedIds: string[]; previousEntries: FoodLogEntry[] } {
+    const previousEntries = logs.value.filter((e) => e.date === date && e.meal === meal);
+    logs.value = logs.value.filter((e) => !(e.date === date && e.meal === meal));
+    const addedIds: string[] = [];
+    items.forEach((item) => {
+      const id = addCustomQuickEntry({
+        name: item.name,
+        meal,
+        kcal: item.kcal,
+        protein: item.protein,
+        carbs: item.carbs,
+        fat: item.fat,
+        baseAmount: item.amount,
+        unit: item.unit,
+        saveToCatalog: false,
+        date
+      });
+      addedIds.push(id);
+    });
+    return { addedIds, previousEntries };
   }
 
   function removeEntry(entryId: string) {
@@ -448,13 +529,38 @@ export const useDietStore = defineStore('diet', () => {
     };
   });
 
+  function updateEntryAmount(entryId: string, newAmount: number): boolean {
+    const entry = logs.value.find((e) => e.id === entryId);
+    const cleanAmt = Math.round(Number(newAmount) * 10) / 10;
+    if (!entry || !Number.isFinite(cleanAmt) || cleanAmt <= 0 || entry.amount <= 0) {
+      return false;
+    }
+    const factor = cleanAmt / entry.amount;
+    entry.amount = cleanAmt;
+    entry.kcal = Math.round(entry.kcal * factor);
+    entry.protein = Math.round(entry.protein * factor * 10) / 10;
+    entry.carbs = Math.round(entry.carbs * factor * 10) / 10;
+    entry.fat = Math.round(entry.fat * factor * 10) / 10;
+    return true;
+  }
+
+  const dayWaterMl = computed(() => waterByDate.value[selectedDate.value] || 0);
+  const waterTargetMl = computed(() => Math.round(Number(waterLiters.value) * 1000));
+
+  function addWaterMl(deltaMl: number) {
+    const cur = waterByDate.value[selectedDate.value] || 0;
+    const next = Math.max(0, Math.round(cur + deltaMl));
+    waterByDate.value = { ...waterByDate.value, [selectedDate.value]: next };
+  }
+
   function exportDietPayload() {
     return {
       state: state.value,
       logs: logs.value,
       customFoods: customFoods.value,
       combos: combos.value,
-      weightHistory: weightHistory.value
+      weightHistory: weightHistory.value,
+      waterByDate: waterByDate.value
     };
   }
 
@@ -466,6 +572,7 @@ export const useDietStore = defineStore('diet', () => {
       customFoods?: unknown;
       combos?: unknown;
       weightHistory?: unknown;
+      waterByDate?: unknown;
     };
     if (payload.state && typeof payload.state === 'object') {
       state.value = { ...state.value, ...payload.state };
@@ -481,6 +588,9 @@ export const useDietStore = defineStore('diet', () => {
     }
     if (Array.isArray(payload.weightHistory)) {
       weightHistory.value = payload.weightHistory as WeightLogEntry[];
+    }
+    if (payload.waterByDate && typeof payload.waterByDate === 'object') {
+      waterByDate.value = payload.waterByDate as Record<string, number>;
     }
     return true;
   }
@@ -561,6 +671,9 @@ export const useDietStore = defineStore('diet', () => {
     combos,
     weightHistory,
     weightTrend,
+    waterByDate,
+    dayWaterMl,
+    waterTargetMl,
     selectedDate,
     w,
     targetW,
@@ -596,6 +709,11 @@ export const useDietStore = defineStore('diet', () => {
     addFoodFromDb,
     addCustomQuickEntry,
     removeEntry,
+    updateEntryAmount,
+    addWaterMl,
+    removeEntriesByIds,
+    restoreEntries,
+    replaceMealSlot,
     clearSelectedDay,
     copyPreviousDay,
     removeCustomFood,

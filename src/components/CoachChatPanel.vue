@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useAppStore } from '../stores/appStore';
 import { useCoachStore } from '../stores/coachStore';
 
@@ -26,6 +26,9 @@ const coachAvatarSrc = `${import.meta.env.BASE_URL}assets/coach-avatar.jpg`;
 const chatScrollRef = ref<HTMLElement | null>(null);
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const photoInputRef = ref<HTMLInputElement | null>(null);
+const isScrolledUp = ref(false);
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
+let userScrolledManually = false;
 
 const configOpen = ref(false);
 const apiKeyDraft = ref(coach.savedApiKey);
@@ -36,9 +39,10 @@ const photoBase64 = ref('');
 const photoMime = ref('');
 
 const quickPrompts = [
+  '⚖️ Pesei minha refeição: calcule os macros e lance no diário',
   '🏋️ Analise meu treino de hoje e onde posso progredir carga',
   '🔥 Como está meu déficit de hoje e da semana?',
-  '🍽️ Monte minha próxima refeição para bater proteína sem passar da meta',
+  '🍽️ Quanto falta de proteína e o que comer agora?',
   '🔁 Se algum aparelho de hoje estiver ocupado, o que usar no lugar?'
 ];
 
@@ -57,20 +61,50 @@ function renderFormattedText(raw: string): string {
     .replace(/\n/g, '<br>');
 }
 
-async function scrollToBottom() {
-  await nextTick();
-  if (chatScrollRef.value) {
-    chatScrollRef.value.scrollTo({
-      top: chatScrollRef.value.scrollHeight,
-      behavior: 'smooth'
-    });
-  }
+function onChatScroll() {
+  const el = chatScrollRef.value;
+  if (!el) return;
+  const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+  isScrolledUp.value = distFromBottom > 72;
+  if (distFromBottom > 72) userScrolledManually = true;
+  else userScrolledManually = false;
 }
 
+async function scrollToBottom(smooth = true) {
+  await nextTick();
+  const el = chatScrollRef.value;
+  if (!el) return;
+  if (smooth) {
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  } else {
+    el.scrollTop = el.scrollHeight;
+  }
+  isScrolledUp.value = false;
+}
+
+onMounted(() => {
+  userScrolledManually = false;
+  scrollToBottom(false);
+  // Garante ajuste final após transição da gaveta flutuante no celular
+  requestAnimationFrame(() => scrollToBottom(false));
+  settleTimer = setTimeout(() => {
+    if (!userScrolledManually) scrollToBottom(false);
+  }, 300);
+});
+
+onUnmounted(() => {
+  if (settleTimer) clearTimeout(settleTimer);
+});
+
 watch(
-  () => [coach.messages.length, coach.isSending],
+  () => [
+    coach.messages.length,
+    coach.isSending,
+    coach.messages.filter((m) => m.status === 'failed').length
+  ],
   () => {
-    scrollToBottom();
+    userScrolledManually = false;
+    scrollToBottom(true);
   }
 );
 
@@ -166,6 +200,19 @@ async function copyText(text: string) {
       </div>
 
       <div class="flex items-center gap-1">
+        <button
+          type="button"
+          class="cursor-pointer rounded-lg border px-2 py-1 text-[10px] font-bold transition"
+          :class="
+            coach.autoApplyMeals
+              ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
+              : 'border-[var(--line)] bg-[var(--card2)] text-[var(--ink-dim)]'
+          "
+          title="Quando ativo, alimentos pesados no chat já entram direto no Diário"
+          @click="coach.setAutoApplyMeals(!coach.autoApplyMeals)"
+        >
+          {{ coach.autoApplyMeals ? '⚡ Auto Diário' : '✋ Manual' }}
+        </button>
         <button
           type="button"
           class="cursor-pointer rounded-lg border border-[var(--line)] bg-[var(--card2)] px-2 py-1 text-[10.5px] font-semibold text-[var(--ink)] hover:border-[var(--ink-faint)]"
@@ -274,11 +321,13 @@ async function copyText(text: string) {
     </div>
 
     <!-- Feed de mensagens com animações -->
-    <div
-      ref="chatScrollRef"
-      class="flex-1 space-y-2.5 overflow-y-auto rounded-xl border border-[var(--line)] bg-black/20 p-3"
-      :class="props.compact ? 'max-h-[300px] min-h-[190px]' : 'max-h-[430px] min-h-[260px]'"
-    >
+    <div class="relative flex-1 min-h-0">
+      <div
+        ref="chatScrollRef"
+        class="h-full space-y-2.5 overflow-y-auto rounded-xl border border-[var(--line)] bg-black/20 p-3"
+        :class="props.compact ? 'max-h-[300px] min-h-[190px]' : 'max-h-[430px] min-h-[260px]'"
+        @scroll.passive="onChatScroll"
+      >
       <TransitionGroup name="coach-msg" tag="div" class="space-y-2.5">
         <div
           v-for="msg in coach.messages"
@@ -313,22 +362,35 @@ async function copyText(text: string) {
 
             <!-- Botões de Ação 1-toque do Coach IA -->
             <div v-if="msg.actions?.length" class="mt-2.5 flex flex-col gap-1.5 border-t border-[var(--line)] pt-2">
-              <button
+              <div
                 v-for="(act, aIdx) in msg.actions"
                 :key="aIdx"
-                type="button"
-                :disabled="msg.appliedActionIndices?.includes(aIdx)"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-[11px] font-extrabold transition disabled:cursor-default"
-                :class="
-                  msg.appliedActionIndices?.includes(aIdx)
-                    ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                    : 'bg-emerald-500 text-emerald-950 hover:bg-emerald-400 active:scale-[0.98]'
-                "
-                @click="coach.executeCoachAction(msg.id, aIdx)"
+                class="flex items-center gap-1.5"
               >
-                <span>{{ act.label }}</span>
-                <span>{{ msg.appliedActionIndices?.includes(aIdx) ? '✓ Aplicado' : 'Aplicar →' }}</span>
-              </button>
+                <button
+                  type="button"
+                  :disabled="msg.appliedActionIndices?.includes(aIdx)"
+                  class="flex flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-[11px] font-extrabold transition disabled:cursor-default"
+                  :class="
+                    msg.appliedActionIndices?.includes(aIdx)
+                      ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'bg-emerald-500 text-emerald-950 hover:bg-emerald-400 active:scale-[0.98]'
+                  "
+                  @click="coach.executeCoachAction(msg.id, aIdx)"
+                >
+                  <span>{{ act.label }}</span>
+                  <span>{{ msg.appliedActionIndices?.includes(aIdx) ? '✓ No Diário' : 'Aplicar →' }}</span>
+                </button>
+                <button
+                  v-if="msg.appliedActionIndices?.includes(aIdx) && coach.canUndoAction(msg.id, aIdx)"
+                  type="button"
+                  class="shrink-0 cursor-pointer rounded-xl border border-[var(--line)] bg-[var(--card)] px-2.5 py-1.5 text-[10.5px] font-bold text-[var(--ink-dim)] hover:text-amber-300"
+                  title="Desfazer lançamento automático no Diário"
+                  @click="coach.undoCoachAction(msg.id, aIdx)"
+                >
+                  ↩️ Desfazer
+                </button>
+              </div>
             </div>
 
             <!-- Erro + Reenviar/Editar na mensagem com falha -->
@@ -404,6 +466,17 @@ async function copyText(text: string) {
           </span>
         </div>
       </div>
+      </div>
+
+      <!-- Botão rápido para ir direto às últimas mensagens -->
+      <button
+        v-if="isScrolledUp"
+        type="button"
+        class="absolute bottom-2.5 right-3 z-10 cursor-pointer rounded-full border border-purple-400/60 bg-purple-600/95 px-3 py-1 text-[10.5px] font-extrabold text-white shadow-lg backdrop-blur-md transition hover:bg-purple-500 active:scale-95"
+        @click="scrollToBottom(true)"
+      >
+        ↓ Últimas
+      </button>
     </div>
 
     <!-- Preview da foto -->

@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { useAppStore } from './appStore';
 import { useDietStore } from './dietStore';
+import type { FoodLogEntry } from '../data/foods';
 import {
   askCoachWithGemini,
   buildLiveWorkoutStats,
@@ -15,6 +16,7 @@ import {
 } from '../utils/geminiCoachService';
 
 const CHAT_STORAGE_KEY = 'coach_chat_history_felipe';
+const AUTO_APPLY_MEALS_KEY = 'coach_auto_apply_meals';
 
 function nowTimeStr(): string {
   return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -53,12 +55,25 @@ export const useCoachStore = defineStore('coach', () => {
   const draftText = ref('');
   const isSending = ref(false);
   const drawerOpen = ref(false);
+  const autoApplyMeals = ref<boolean>(
+    (() => {
+      try {
+        return localStorage.getItem(AUTO_APPLY_MEALS_KEY) !== '0';
+      } catch {
+        return true;
+      }
+    })()
+  );
 
   const savedApiKey = ref(getStoredGeminiKey());
   const geminiModel = ref(getStoredGeminiModel());
 
-  // Guarda anexos em memória por id de mensagem para permitir Reenviar sem re-selecionar foto
+  // Guarda anexos em memória e histórico de undo por ação aplicada
   const pendingImages = new Map<string, { base64: string; mime: string }>();
+  const actionUndoMap = new Map<
+    string,
+    { addedIds?: string[]; removedEntries?: FoodLogEntry[] }
+  >();
 
   const hasGeminiKey = computed(() => savedApiKey.value.trim().length > 10);
 
@@ -96,14 +111,16 @@ export const useCoachStore = defineStore('coach', () => {
     fatTarget: diet.fatGrams,
     dayTotals: diet.dayTotals,
     dayEntriesSummary: diet.dayEntries.map(
-      (e) => `${e.name} (${e.amount}${e.unit} = ${e.kcal}kcal, P${e.protein}g)`
+      (e) => `[id=${e.id} | meal=${e.meal}] ${e.name} (${e.amount}${e.unit} = ${e.kcal}kcal, P${e.protein}g)`
     ),
     weeklyAccumulatedBalance: diet.weeklyOverview.accumulatedBalance,
     weeklyLoggedDays: diet.weeklyOverview.loggedDaysCount,
     weeklyAvgKcal: diet.weeklyOverview.avgKcal,
     weeklyAvgProtein: diet.weeklyOverview.avgProtein,
     recentWeights: diet.weightTrend.entries,
-    weightDeltaKg: diet.weightTrend.deltaKg
+    weightDeltaKg: diet.weightTrend.deltaKg,
+    waterMl: diet.dayWaterMl,
+    waterTargetMl: diet.waterTargetMl
   }));
 
   function refreshGeminiConfigFromStorage() {
@@ -122,6 +139,28 @@ export const useCoachStore = defineStore('coach', () => {
     );
   }
 
+  function setAutoApplyMeals(val: boolean) {
+    autoApplyMeals.value = val;
+    try {
+      localStorage.setItem(AUTO_APPLY_MEALS_KEY, val ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function autoRunDietActions(msg: CoachChatMessage) {
+    if (!autoApplyMeals.value || !msg.actions?.length) return;
+    msg.actions.forEach((act, idx) => {
+      if (
+        act.type === 'log-meal' ||
+        act.type === 'replace-meal-slot' ||
+        act.type === 'remove-meal-entries'
+      ) {
+        executeCoachAction(msg.id, idx, true);
+      }
+    });
+  }
+
   async function processUserMessage(userMsg: CoachChatMessage) {
     const historySnapshot = messages.value
       .filter((m) => m.id !== userMsg.id && m.status !== 'failed')
@@ -136,7 +175,7 @@ export const useCoachStore = defineStore('coach', () => {
       );
       userMsg.status = 'sent';
       userMsg.errorDetail = undefined;
-      messages.value.push({
+      const assistantMsg: CoachChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
         text: reply.text,
@@ -145,7 +184,9 @@ export const useCoachStore = defineStore('coach', () => {
         timestamp: nowTimeStr(),
         mode: 'offline',
         status: 'sent'
-      });
+      };
+      messages.value.push(assistantMsg);
+      autoRunDietActions(assistantMsg);
       return;
     }
 
@@ -167,7 +208,7 @@ export const useCoachStore = defineStore('coach', () => {
       pendingImages.delete(userMsg.id);
       refreshGeminiConfigFromStorage();
 
-      messages.value.push({
+      const assistantMsg: CoachChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
         text: reply.text,
@@ -176,7 +217,9 @@ export const useCoachStore = defineStore('coach', () => {
         timestamp: nowTimeStr(),
         mode: 'gemini',
         status: 'sent'
-      });
+      };
+      messages.value.push(assistantMsg);
+      autoRunDietActions(assistantMsg);
     } catch (err) {
       userMsg.status = 'failed';
       userMsg.errorDetail =
@@ -241,6 +284,7 @@ export const useCoachStore = defineStore('coach', () => {
 
   function clearChat() {
     pendingImages.clear();
+    actionUndoMap.clear();
     messages.value = [
       {
         id: `reset-${Date.now()}`,
@@ -248,20 +292,22 @@ export const useCoachStore = defineStore('coach', () => {
         timestamp: nowTimeStr(),
         mode: hasGeminiKey.value ? 'gemini' : 'offline',
         status: 'sent',
-        text: 'Conversa limpa! Manda sua próxima dúvida de treino, carga, execução ou dieta.'
+        text: 'Conversa limpa! Manda sua próxima dúvida de treino, carga, execução ou os pesos da sua refeição.'
       }
     ];
   }
 
-  function executeCoachAction(msgId: string, actionIndex: number) {
+  function executeCoachAction(msgId: string, actionIndex: number, isAuto = false) {
     const msg = messages.value.find((m) => m.id === msgId);
     const action = msg?.actions?.[actionIndex];
     if (!msg || !action) return;
     if (!msg.appliedActionIndices) msg.appliedActionIndices = [];
     if (msg.appliedActionIndices.includes(actionIndex)) return;
 
+    const undoKey = `${msgId}:${actionIndex}`;
+
     if (action.type === 'log-meal') {
-      action.items.forEach((item) => {
+      const addedIds = action.items.map((item) =>
         diet.addCustomQuickEntry({
           name: item.name,
           meal: action.meal,
@@ -272,9 +318,23 @@ export const useCoachStore = defineStore('coach', () => {
           baseAmount: item.amount,
           unit: item.unit,
           saveToCatalog: false
-        });
+        })
+      );
+      actionUndoMap.set(undoKey, { addedIds });
+      appStore.showToast(
+        `${isAuto ? '⚡' : '🍽️'} ${action.items.length} item(ns) lançados no Diário!`
+      );
+    } else if (action.type === 'replace-meal-slot') {
+      const res = diet.replaceMealSlot(action.meal, action.items);
+      actionUndoMap.set(undoKey, {
+        addedIds: res.addedIds,
+        removedEntries: res.previousEntries
       });
-      appStore.showToast(`🍽️ ${action.items.length} item(ns) lançados no Diário!`);
+      appStore.showToast('✏️ Refeição atualizada no Diário!');
+    } else if (action.type === 'remove-meal-entries') {
+      const removedEntries = diet.removeEntriesByIds(action.entryIds);
+      actionUndoMap.set(undoKey, { removedEntries });
+      appStore.showToast(`🗑️ ${removedEntries.length} item(ns) removidos do Diário`);
     } else if (action.type === 'swap-exercise') {
       appStore.selectVariant(
         action.planKey,
@@ -294,22 +354,49 @@ export const useCoachStore = defineStore('coach', () => {
     msg.appliedActionIndices.push(actionIndex);
   }
 
+  function canUndoAction(msgId: string, actionIndex: number): boolean {
+    return actionUndoMap.has(`${msgId}:${actionIndex}`);
+  }
+
+  function undoCoachAction(msgId: string, actionIndex: number) {
+    const msg = messages.value.find((m) => m.id === msgId);
+    const undoKey = `${msgId}:${actionIndex}`;
+    const snap = actionUndoMap.get(undoKey);
+    if (!msg || !snap) return;
+
+    if (snap.addedIds?.length) {
+      diet.removeEntriesByIds(snap.addedIds);
+    }
+    if (snap.removedEntries?.length) {
+      diet.restoreEntries(snap.removedEntries);
+    }
+    actionUndoMap.delete(undoKey);
+    if (msg.appliedActionIndices) {
+      msg.appliedActionIndices = msg.appliedActionIndices.filter((i) => i !== actionIndex);
+    }
+    appStore.showToast('↩️ Alteração desfeita no Diário');
+  }
+
   return {
     messages,
     draftText,
     isSending,
     drawerOpen,
+    autoApplyMeals,
     savedApiKey,
     geminiModel,
     hasGeminiKey,
     liveWorkout,
     refreshGeminiConfigFromStorage,
     saveGeminiConfig,
+    setAutoApplyMeals,
     sendMessage,
     retryMessage,
     loadMessageIntoDraft,
     removeMessage,
     clearChat,
-    executeCoachAction
+    executeCoachAction,
+    canUndoAction,
+    undoCoachAction
   };
 });

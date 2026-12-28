@@ -272,7 +272,8 @@ export const useAppStore = defineStore('app', () => {
     gi: number,
     ei: number,
     variantName: string,
-    totalSets: number
+    totalSets: number,
+    overrideWeightKg?: number
   ): boolean {
     const base = exId(planKey, dayKey, gi, ei);
     const prev = findPreviousExerciseSession(progress.value.history[base] || [], variantName);
@@ -285,13 +286,17 @@ export const useAppStore = defineStore('app', () => {
       if (!source) continue;
       const lid = logId(planKey, dayKey, gi, ei, si);
       progress.value.logs[lid] = {
-        weight: source.weight || '',
-        reps: source.reps || ''
+        weight: overrideWeightKg ? String(overrideWeightKg) : source.weight || '',
+        reps: overrideWeightKg ? '' : source.reps || ''
       };
     }
     addHistoryEntry(planKey, dayKey, gi, ei, variantName);
     saveProgress();
-    showToast('↺ Cargas da última sessão aplicadas!');
+    showToast(
+      overrideWeightKg
+        ? `📈 Carga atualizada para ${overrideWeightKg} kg!`
+        : '↺ Cargas da última sessão aplicadas!'
+    );
     return true;
   }
 

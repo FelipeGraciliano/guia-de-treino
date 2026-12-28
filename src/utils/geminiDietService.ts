@@ -1,4 +1,4 @@
-import type { MealSlot } from '../data/foods';
+import { parseValidMealSlot, type MealSlot } from '../data/foods';
 import {
   callGeminiGenerateContent,
   getStoredGeminiKey,
@@ -54,7 +54,7 @@ Contexto do usuário hoje:
 
 Tarefa: Analise a refeição descrita pelo usuário (texto e/ou foto do prato). Estime porções realistas em gramas, ml ou unidades e retorne SOMENTE JSON válido no formato:
 {
-  "meal": "cafe" | "almoco" | "lanche" | "janta" | null,
+  "meal": "cafe" | "almoco" | "pre_treino" | "pos_treino" | "lanche" | "janta" | null,
   "items": [
     { "name": "Nome do alimento em PT-BR", "amount": 150, "unit": "g", "kcal": 230, "protein": 45, "carbs": 0, "fat": 4 }
   ],
@@ -102,10 +102,7 @@ Se o usuário apenas fez uma pergunta de dieta sem citar alimentos para lançar,
         }))
     : [];
 
-  const validMeal: MealSlot | undefined =
-    parsed.meal === 'cafe' || parsed.meal === 'almoco' || parsed.meal === 'lanche' || parsed.meal === 'janta'
-      ? parsed.meal
-      : undefined;
+  const validMeal: MealSlot | undefined = parseValidMealSlot(parsed.meal);
 
   return {
     meal: validMeal,

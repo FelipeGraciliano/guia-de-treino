@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useDietStore } from '../../stores/dietStore';
 import { useAppStore } from '../../stores/appStore';
 import { useCoachStore } from '../../stores/coachStore';
-import { MEAL_LABELS, type FoodItem, type MealSlot } from '../../data/foods';
+import { MEAL_LABELS, MEAL_SLOT_ORDER, type FoodItem, type MealSlot } from '../../data/foods';
 import { buildDeficitCoachAdvice, parseMealTextOffline } from '../../utils/dietAssistant';
 import { analyzeMealWithGemini } from '../../utils/geminiDietService';
 
@@ -81,10 +81,10 @@ const projectedRemainingAfterStage = computed(
 const quickExamples = [
   { label: '☀️ Café rápido', text: 'no café 3 ovos, 2 fatias de pão, 1 banana' },
   { label: '🍛 Almoço padrão', text: 'no almoço 150g frango, 200g arroz, 100g feijão, 1 colher azeite' },
-  { label: '⚡ Shake pós-treino', text: 'no lanche 1 scoop whey, 30g aveia, 1 banana, 200ml leite desnatado' }
+  { label: '💪 Pós-treino', text: 'no pós-treino 1 scoop whey, 30g aveia, 1 banana, 200ml leite desnatado' }
 ];
 
-const mealSlots: MealSlot[] = ['cafe', 'almoco', 'lanche', 'janta'];
+const mealSlots = MEAL_SLOT_ORDER;
 
 function saveGeminiSettings() {
   coach.saveGeminiConfig(apiKeyDraft.value, geminiModel.value);

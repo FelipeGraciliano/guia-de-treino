@@ -94,9 +94,11 @@ const UNIT_GRAMS_BY_FOOD: Record<string, number> = {
 };
 
 function detectMealFromText(norm: string): MealSlot | null {
+  if (/\b(pre[\s-]?treino)\b/.test(norm)) return 'pre_treino';
+  if (/\b(pos[\s-]?treino)\b/.test(norm)) return 'pos_treino';
   if (/\b(cafe\s*da\s*manha|no\s*cafe|pro\s*cafe|cafezinho)\b/.test(norm)) return 'cafe';
   if (/\b(almoco|no\s*almoco|almocar)\b/.test(norm)) return 'almoco';
-  if (/\b(lanche|pre[\s-]?treino|pos[\s-]?treino|tarde)\b/.test(norm)) return 'lanche';
+  if (/\b(lanche|lanche\s*proteico|tarde|merenda)\b/.test(norm)) return 'lanche';
   if (/\b(janta|jantar|ceia|noite)\b/.test(norm)) return 'janta';
   return null;
 }

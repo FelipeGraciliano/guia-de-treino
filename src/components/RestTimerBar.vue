@@ -187,6 +187,14 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibilityC
           />
           Som
         </label>
+        <label class="flex cursor-pointer items-center gap-1" title="Impede a tela do celular de apagar enquanto descansa">
+          <input
+            v-model="timer.prefs.keepScreenAwake"
+            type="checkbox"
+            class="accent-purple-400"
+          />
+          Tela acesa
+        </label>
       </div>
     </div>
   </div>
